@@ -1,0 +1,3266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>THE LAST SEEN — Episode 1: The Locked Room &amp; The Mirror Party</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #020408;
+      font-family: 'Inter', sans-serif;
+      color: #f1f5f9;
+    }
+
+    .font-cinematic { font-family: 'Cinzel', serif; }
+    .font-handwriting { font-family: 'Caveat', cursive; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background: radial-gradient(circle at center, transparent 48%, rgba(1, 3, 8, 0.88) 100%);
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.65); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.72; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.03); }
+    }
+    .animate-pulse-glow { animation: pulseGlow 2.4s ease-in-out infinite; }
+
+    @keyframes eqBar {
+      0%, 100% { height: 22%; }
+      50% { height: 95%; }
+    }
+    .eq-bar {
+      animation: eqBar 0.55s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Viewport -->
+  <canvas id="game-canvas"></canvas>
+  <div class="vignette-overlay"></div>
+
+  <!-- START SPLASH GATE -->
+  <div id="start-gate" class="fixed inset-0 z-50 bg-black flex flex-col items-center justify-center p-6 text-center transition-opacity duration-1000">
+    <div class="max-w-lg space-y-5">
+      <div class="text-xs tracking-[0.42em] uppercase text-amber-500/85 font-mono-code">Episode 01 // Psychological Detective Thriller</div>
+      <h1 class="font-cinematic text-4xl sm:text-5xl font-bold tracking-[0.22em] text-slate-100">THE LAST SEEN</h1>
+      <div class="text-xs tracking-[0.28em] uppercase text-sky-400/90 font-mono-code">The Locked Room &amp; The Mirror Party</div>
+      <p class="text-xs sm:text-sm tracking-[0.2em] uppercase text-slate-400">Nobody Is Who You Think.</p>
+      <div class="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <button id="btn-start-game" class="px-8 py-3.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-200 text-xs sm:text-sm font-semibold tracking-[0.26em] uppercase transition shadow-[0_0_30px_rgba(245,158,11,0.25)] animate-pulse-glow">
+          Enter The Dark
+        </button>
+        <button id="btn-continue-save" class="hidden px-6 py-3.5 rounded-full bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/60 text-sky-200 text-xs font-semibold tracking-[0.2em] uppercase transition">
+          Continue Saved Investigation
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-500 pt-2">Non-Linear Crime Scene Forensics &bull; UV Light &amp; OS Hacking &bull; Multi-Slot Save Archive</p>
+    </div>
+  </div>
+
+  <!-- TOP-CENTER SUBTLE AUTOSAVE TOAST -->
+  <div id="save-toast" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-slate-950/95 border border-emerald-500/60 shadow-2xl flex items-center gap-2 text-[11px] font-mono-code text-emerald-300 opacity-0 -translate-y-4 transition-all duration-300 pointer-events-none">
+    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+    <span id="save-toast-text">Case File Autosaved</span>
+  </div>
+
+  <!-- LIVE SPEAKER PORTRAIT & VOICE WAVEFORM HUD -->
+  <div id="voice-hud" class="fixed bottom-24 sm:bottom-28 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-xl hidden pointer-events-none">
+    <div class="bg-slate-950/95 backdrop-blur-xl border border-slate-700/90 rounded-2xl p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.85)] flex items-center gap-3.5">
+      <div id="voice-avatar-ring" class="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden border-2 border-amber-400 shrink-0 bg-slate-900 flex items-center justify-center">
+        <img id="voice-avatar-img" src="" alt="Speaker" class="w-full h-full object-cover" />
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="voice-speaker-name" class="text-xs font-mono-code font-bold uppercase tracking-wider text-amber-300">ALEX COLLINS</span>
+            <span id="voice-speaker-tag" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Brother // Pain &amp; Guilt</span>
+          </div>
+          <div class="flex items-end gap-0.5 h-4 w-10">
+            <span class="eq-bar w-1 bg-amber-400 rounded-full" style="animation-delay: 0s"></span>
+            <span class="eq-bar w-1 bg-amber-400 rounded-full" style="animation-delay: 0.15s"></span>
+            <span class="eq-bar w-1 bg-amber-400 rounded-full" style="animation-delay: 0.3s"></span>
+            <span class="eq-bar w-1 bg-amber-400 rounded-full" style="animation-delay: 0.1s"></span>
+            <span class="eq-bar w-1 bg-amber-400 rounded-full" style="animation-delay: 0.25s"></span>
+          </div>
+        </div>
+        <p id="voice-subtitle-text" class="text-xs sm:text-sm text-slate-100 mt-1 leading-snug italic"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- CINEMATIC OPENING OVERLAY -->
+  <div id="cinematic-ui" class="fixed inset-0 z-30 pointer-events-none hidden flex flex-col justify-between">
+    <div class="w-full h-14 sm:h-16 bg-black/95 border-b border-slate-900/80 flex items-center justify-between px-5 pointer-events-auto">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+        <span id="cinematic-scene-label" class="text-[11px] font-mono-code tracking-[0.22em] text-slate-400 uppercase">Scene 1 // Three Nights Missing</span>
+      </div>
+      <button id="btn-skip-intro" class="px-3.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-mono-code tracking-widest text-slate-300 uppercase transition">
+        Skip Intro ⏭
+      </button>
+    </div>
+
+    <div class="flex-1 flex flex-col items-center justify-center px-6 text-center">
+      <div id="cinematic-title-card" class="opacity-0 transition-opacity duration-1000 transform scale-95">
+        <div class="text-xs font-mono-code tracking-[0.42em] text-amber-400/90 uppercase mb-2">Episode 01</div>
+        <h2 class="font-cinematic text-3xl sm:text-6xl font-extrabold tracking-[0.22em] text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
+          THE LAST SEEN
+        </h2>
+        <div class="mt-2.5 text-xs sm:text-sm tracking-[0.32em] text-sky-300 uppercase">The Locked Room &amp; The Mirror Party</div>
+      </div>
+
+      <div id="cinematic-location-card" class="opacity-0 transition-opacity duration-1000 mt-6">
+        <div class="px-5 py-2 border-y border-amber-400/50 bg-black/60 backdrop-blur-sm">
+          <span class="font-cinematic text-lg sm:text-2xl tracking-[0.35em] text-amber-200 uppercase">MAYA'S ROOM</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-full min-h-[84px] sm:min-h-[96px] bg-black/95 border-t border-slate-900/80 flex items-center justify-center px-6 py-4 text-center">
+      <p id="cinematic-subtitle" class="max-w-2xl text-sm sm:text-lg font-light tracking-wide text-slate-100 leading-relaxed transition-opacity duration-500"></p>
+    </div>
+  </div>
+
+  <!-- NON-LINEAR DETECTIVE HUD -->
+  <div id="gameplay-hud" class="fixed inset-0 z-20 pointer-events-none hidden flex flex-col justify-between p-3 sm:p-5">
+    <!-- Top Bar -->
+    <div class="flex flex-wrap items-start justify-between gap-2.5">
+      <div class="pointer-events-auto bg-slate-950/85 backdrop-blur-md border border-slate-800/90 rounded-2xl px-4 py-3 shadow-2xl">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+          <span id="hud-location-badge" class="text-xs font-mono-code uppercase tracking-[0.2em] text-amber-300 font-semibold">MAYA'S BEDROOM // 02:14 AM</span>
+          <span id="hud-autosave-indicator" class="text-[10px] font-mono-code text-emerald-400/80">● Ready</span>
+        </div>
+        <div class="flex items-center gap-3 mt-1 text-[11px] text-slate-400">
+          <span>Search drawers, bags, shelves &amp; devices.</span>
+          <span id="hud-uv-status" class="hidden px-2 py-0.5 rounded bg-violet-950 border border-violet-500/60 text-violet-300 font-mono-code text-[10px]">🔦 UV BEAM ACTIVE</span>
+        </div>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <button id="btn-hud-travel" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-950/90 backdrop-blur-md border border-emerald-500/60 hover:border-emerald-400 text-xs font-medium text-emerald-200 transition shadow-lg">
+          <span>🗺️ Fast Travel</span>
+        </button>
+        <button id="btn-hud-phone" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-950/90 backdrop-blur-md border border-sky-500/60 hover:border-sky-400 text-xs font-medium text-sky-200 transition shadow-lg">
+          <span>📱 Maya's Phone</span>
+        </button>
+        <button id="btn-journal" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 hover:border-amber-500/70 text-xs text-slate-200 transition shadow-lg">
+          <span>🗂️ Case File</span>
+          <span id="clue-counter" class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono-code text-[11px]">0/15</span>
+        </button>
+        <button id="btn-save-load" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-950/85 backdrop-blur-md border border-emerald-500/50 hover:border-emerald-400 text-xs font-medium text-emerald-200 transition shadow-lg">
+          <span>💾 Save / Load</span>
+        </button>
+        <button id="btn-custom-photos" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-950/85 backdrop-blur-md border border-purple-500/50 hover:border-purple-400 text-xs text-purple-200 transition shadow-lg">
+          <span>🖼️ Custom Photos</span>
+        </button>
+        <button id="btn-audio-toggle" class="px-3 py-2 rounded-xl bg-slate-950/85 backdrop-blur-md border border-slate-700/80 hover:border-slate-500 text-xs text-slate-300 transition" title="Toggle Sound">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Reticle & Hover Prompt -->
+    <div class="flex flex-col items-center justify-center pointer-events-none">
+      <div id="reticle" class="w-2.5 h-2.5 rounded-full border border-white/60 bg-white/20 transition-transform duration-150"></div>
+      <div id="hover-label" class="mt-2.5 px-4 py-1.5 rounded-full bg-slate-950/95 backdrop-blur-md border border-amber-400/70 text-xs font-semibold text-amber-200 opacity-0 transition-opacity duration-150 shadow-xl">
+        Inspect
+      </div>
+    </div>
+
+    <!-- Bottom Inventory Strip + Controls + Touch D-Pad -->
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div class="pointer-events-auto bg-slate-950/88 backdrop-blur-md border border-slate-800/90 rounded-2xl px-3.5 py-2.5 shadow-2xl max-w-full">
+        <div class="flex items-center justify-between gap-4 mb-1.5">
+          <span class="text-[10px] font-mono-code uppercase tracking-widest text-slate-400">Physical Inventory (Click to Equip / Toggle UV)</span>
+          <span id="equipped-item-label" class="text-[10px] font-mono-code text-amber-400">Hands: Empty</span>
+        </div>
+        <div id="inventory-bar" class="flex items-center gap-2 overflow-x-auto pb-0.5 min-h-[42px]">
+          <span class="text-xs text-slate-500 italic px-2">No physical items collected yet...</span>
+        </div>
+      </div>
+
+      <div class="flex items-end gap-3 ml-auto">
+        <div class="hidden lg:block bg-slate-950/80 backdrop-blur-md border border-slate-800/80 rounded-xl px-3.5 py-2 text-[11px] text-slate-400 space-y-0.5">
+          <div><strong class="text-slate-200">WASD / Arrows:</strong> Walk Room</div>
+          <div><strong class="text-slate-200">Drag Mouse:</strong> Look Around &bull; <strong class="text-amber-300">Click:</strong> Examine</div>
+        </div>
+        <div class="pointer-events-auto grid grid-cols-3 gap-1.5 w-32">
+          <div></div>
+          <button data-move="forward" class="dpad-btn h-9 rounded-xl bg-slate-950/85 border border-slate-700/80 active:bg-amber-500/30 text-slate-200 text-xs flex items-center justify-center">▲</button>
+          <div></div>
+          <button data-move="left" class="dpad-btn h-9 rounded-xl bg-slate-950/85 border border-slate-700/80 active:bg-amber-500/30 text-slate-200 text-xs flex items-center justify-center">◀</button>
+          <button data-move="backward" class="dpad-btn h-9 rounded-xl bg-slate-950/85 border border-slate-700/80 active:bg-amber-500/30 text-slate-200 text-xs flex items-center justify-center">▼</button>
+          <button data-move="right" class="dpad-btn h-9 rounded-xl bg-slate-950/85 border border-slate-700/80 active:bg-amber-500/30 text-slate-200 text-xs flex items-center justify-center">▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CLUE DISCOVERED TOAST -->
+  <div id="clue-toast" class="fixed top-24 right-4 sm:right-6 z-40 max-w-sm bg-slate-950/95 backdrop-blur-lg border border-amber-500/60 rounded-2xl p-4 shadow-2xl transform translate-x-[135%] transition-transform duration-500 pointer-events-none">
+    <div class="flex items-center gap-2 text-amber-400 text-[11px] font-mono-code uppercase tracking-widest">
+      <span>✦ Evidence Recorded</span>
+    </div>
+    <div id="clue-toast-title" class="text-sm font-semibold text-white mt-1"></div>
+    <p id="clue-toast-desc" class="text-xs text-slate-300 mt-1 leading-relaxed"></p>
+  </div>
+
+  <!-- INSPECTION / OS / SAVE MODAL -->
+  <div id="inspect-modal" class="fixed inset-0 z-40 hidden bg-black/82 backdrop-blur-md flex items-center justify-center p-2 sm:p-5">
+    <div class="w-full max-w-5xl max-h-[92vh] bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3 bg-slate-900/95 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <h3 id="modal-title" class="text-xs sm:text-base font-semibold tracking-wide text-slate-100">Inspecting Object</h3>
+        </div>
+        <button id="btn-close-modal" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/70 border border-slate-700 text-xs text-slate-200 transition">
+          ✕ Close [ESC]
+        </button>
+      </div>
+      <div id="modal-body" class="p-3 sm:p-6 overflow-y-auto flex-1 text-slate-200"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. EMOTIONAL MULTI-CHARACTER VOICE ENGINE + WEB AUDIO SOUNDSCAPE
+    // =========================================================================
+    class EmotionalVoiceAndAudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.rainGain = null;
+        this.celloOsc = null;
+        this.voices = [];
+        this.hideHudTimeout = null;
+
+        if ('speechSynthesis' in window) {
+          this.voices = window.speechSynthesis.getVoices();
+          window.speechSynthesis.onvoiceschanged = () => {
+            this.voices = window.speechSynthesis.getVoices();
+          };
+        }
+      }
+
+      init() {
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+
+        const bufferSize = this.ctx.sampleRate * 3;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * 0.42;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        noise.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 900;
+
+        this.rainGain = this.ctx.createGain();
+        this.rainGain.gain.value = 0.055;
+
+        noise.connect(filter);
+        filter.connect(this.rainGain);
+        this.rainGain.connect(this.ctx.destination);
+        noise.start();
+
+        this.celloOsc = this.ctx.createOscillator();
+        const celloGain = this.ctx.createGain();
+        this.celloOsc.type = 'triangle';
+        this.celloOsc.frequency.value = 73.42;
+        celloGain.gain.value = 0.032;
+        this.celloOsc.connect(celloGain);
+        celloGain.connect(this.ctx.destination);
+        this.celloOsc.start();
+      }
+
+      setRainIntensity(level) {
+        if (this.rainGain && this.ctx && !this.muted) {
+          this.rainGain.gain.setTargetAtTime(level, this.ctx.currentTime, 0.5);
+        }
+      }
+
+      playHeartbeatPulse() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [0, 0.24].forEach((offset, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 0 ? 64 : 52, now + offset);
+          osc.frequency.exponentialRampToValueAtTime(28, now + offset + 0.18);
+          gain.gain.setValueAtTime(idx === 0 ? 0.24 : 0.16, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.22);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.24);
+        });
+      }
+
+      playClick(freq = 640) {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.075);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.085);
+      }
+
+      playLatchClick() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(1180, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.055);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.065);
+      }
+
+      playPaperRustle() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const bufSize = Math.floor(this.ctx.sampleRate * 0.28);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 2300;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playDoorCreak() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.linearRampToValueAtTime(88, now + 0.9);
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 1.0);
+      }
+
+      playClueChime() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        [440, 523.25, 659.25].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.09);
+          gain.gain.setValueAtTime(0.09, now + idx * 0.09);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.65);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.09);
+          osc.stop(now + idx * 0.09 + 0.7);
+        });
+      }
+
+      pickVoiceForCharacter(character) {
+        if (!this.voices.length && 'speechSynthesis' in window) {
+          this.voices = window.speechSynthesis.getVoices();
+        }
+        const enVoices = this.voices.filter(v => /en/i.test(v.lang));
+        const pool = enVoices.length ? enVoices : this.voices;
+
+        if (character === 'MAYA' || character === 'SOPHIE') {
+          return (
+            pool.find(v => /(Google UK English Female|Samantha|Victoria|Zira|Hazel|Ava|Jenny|Aria|Moira|Tessa)/i.test(v.name)) ||
+            pool.find(v => /female/i.test(v.name)) ||
+            pool[1] ||
+            pool[0]
+          );
+        }
+        if (character === 'HARRIS') {
+          return (
+            pool.find(v => /(Microsoft David|Arthur|George|Guy|Christopher)/i.test(v.name)) ||
+            pool[0]
+          );
+        }
+        return (
+          pool.find(v => /(Google UK English Male|Daniel|Oliver|Ryan|Eric|Steffan|Alex)/i.test(v.name)) ||
+          pool.find(v => /male/i.test(v.name)) ||
+          pool[0]
+        );
+      }
+
+      speakAs(character, text, showHud = true) {
+        if (!text) return;
+
+        const profiles = {
+          ALEX: {
+            name: 'ALEX COLLINS',
+            tag: 'Brother // Pain & Guilt',
+            ringColor: '#f59e0b',
+            nameColor: 'text-amber-300',
+            avatar: ART_SLOTS.siblingsFrame.url,
+            pitch: 0.74,
+            rate: 0.81
+          },
+          MAYA: {
+            name: 'MAYA COLLINS (Age 17)',
+            tag: 'Missing Sister // Trembling Whisper',
+            ringColor: '#38bdf8',
+            nameColor: 'text-sky-300',
+            avatar: ART_SLOTS.mayaPortrait.url,
+            pitch: 1.24,
+            rate: 0.92
+          },
+          SOPHIE: {
+            name: 'SOPHIE MILLER (Age 17)',
+            tag: 'Best Friend // Panicked',
+            ringColor: '#fb7185',
+            nameColor: 'text-rose-300',
+            avatar: ART_SLOTS.partyGroup.url,
+            pitch: 1.15,
+            rate: 1.04
+          },
+          HARRIS: {
+            name: 'DET. ARTHUR HARRIS',
+            tag: 'Lead Investigator // Cold',
+            ringColor: '#94a3b8',
+            nameColor: 'text-slate-300',
+            avatar: ART_SLOTS.supermarketCctv.url,
+            pitch: 0.68,
+            rate: 0.80
+          }
+        };
+
+        const prof = profiles[character] || profiles.ALEX;
+
+        if (showHud) {
+          const hud = document.getElementById('voice-hud');
+          const ring = document.getElementById('voice-avatar-ring');
+          const img = document.getElementById('voice-avatar-img');
+          const nameEl = document.getElementById('voice-speaker-name');
+          const tagEl = document.getElementById('voice-speaker-tag');
+          const subEl = document.getElementById('voice-subtitle-text');
+
+          ring.style.borderColor = prof.ringColor;
+          img.src = prof.avatar;
+          nameEl.textContent = prof.name;
+          nameEl.className = `text-xs font-mono-code font-bold uppercase tracking-wider ${prof.nameColor}`;
+          tagEl.textContent = prof.tag;
+          subEl.textContent = `"${text}"`;
+          hud.classList.remove('hidden');
+
+          clearTimeout(this.hideHudTimeout);
+          this.hideHudTimeout = setTimeout(() => {
+            hud.classList.add('hidden');
+          }, Math.max(4200, text.length * 68));
+        }
+
+        if (this.muted || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+
+        if (character === 'ALEX' || character === 'MAYA') {
+          this.playHeartbeatPulse();
+        }
+
+        const utter = new SpeechSynthesisUtterance(text);
+        const chosenVoice = this.pickVoiceForCharacter(character);
+        if (chosenVoice) utter.voice = chosenVoice;
+        utter.pitch = prof.pitch;
+        utter.rate = prof.rate;
+        utter.volume = 0.95;
+        utter.onend = () => {
+          clearTimeout(this.hideHudTimeout);
+          this.hideHudTimeout = setTimeout(() => {
+            document.getElementById('voice-hud').classList.add('hidden');
+          }, 900);
+        };
+        window.speechSynthesis.speak(utter);
+      }
+
+      playCorruptedWaveAudio() {
+        if (!this.ctx || this.muted) return;
+        const now = this.ctx.currentTime;
+        const bufSize = Math.floor(this.ctx.sampleRate * 3.2);
+        const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) {
+          const waveEnv = 0.5 + 0.5 * Math.sin(i / (this.ctx.sampleRate * 0.45));
+          d[i] = (Math.random() * 2 - 1) * 0.14 * waveEnv;
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 950;
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+
+        this.speakAs('MAYA', "Sophie, get out of the basement right now! She's at the pier—it's happening just like 2018!", true);
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        if (this.muted) {
+          if (this.rainGain && this.ctx) this.rainGain.gain.value = 0;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          document.getElementById('voice-hud').classList.add('hidden');
+        } else if (this.rainGain && this.ctx) {
+          this.rainGain.gain.value = 0.055;
+        }
+        return this.muted;
+      }
+    }
+
+    const sound = new EmotionalVoiceAndAudioEngine();
+
+    // =========================================================================
+    // 2. PROCEDURAL PHOTOREALISTIC ARTWORK + CUSTOM PHOTO STUDIO (8 SLOTS)
+    // =========================================================================
+    const ART_SLOTS = {
+      mayaPortrait: { label: "1. Maya Collins Portrait (Lock Screen & Intro)", url: "" },
+      siblingsFrame: { label: "2. Maya & Alex Sibling Photo (3D Frame)", url: "" },
+      partyGroup: { label: "3. The Glasshouse Party (Maya, Sophie & Ryan)", url: "" },
+      partyBloodSleeve: { label: "4. Vault Photo: Blood on Maya's Sleeve", url: "" },
+      sandyShore2018: { label: "5. 2018 Sandy Shore Polaroid (Ethan & Sedan)", url: "" },
+      supermarketCctv: { label: "6. QuickStop 24/7 CCTV (2:05 AM Checkout)", url: "" },
+      lighterEv: { label: "7. Blood-Stained Silver Lighter ('E.V.')", url: "" },
+      boathouseMap: { label: "8. Encrypted Boathouse & Route 9 Map", url: "" }
+    };
+
+    const THREE_TEXTURES = {};
+
+    function drawRealisticSubject(ctx, cx, cy, scale, opts) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = opts.jacket || '#1e293b';
+      ctx.beginPath();
+      ctx.ellipse(0, 130, 82, 58, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = opts.inner || '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(-26, 75); ctx.lineTo(0, 118); ctx.lineTo(26, 75);
+      ctx.fill();
+
+      ctx.fillStyle = opts.skin || '#d8ab8e';
+      ctx.fillRect(-15, 50, 30, 34);
+
+      if (opts.longHair) {
+        ctx.fillStyle = opts.hair || '#1c1917';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 56, 72, 0, Math.PI * 0.82, Math.PI * 2.18);
+        ctx.fill();
+        ctx.fillRect(-54, 8, 19, 102);
+        ctx.fillRect(35, 8, 19, 102);
+      }
+
+      const faceGrad = ctx.createRadialGradient(-8, -4, 6, 0, 10, 52);
+      faceGrad.addColorStop(0, opts.skinLight || '#ebd0bd');
+      faceGrad.addColorStop(1, opts.skin || '#cfa082');
+      ctx.fillStyle = faceGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 40, 50, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(-14, 4, 4.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, 4, 4.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-15, 3, 1.2, 0, Math.PI * 2);
+      ctx.arc(13, 3, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = opts.hair || '#1c1917';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, -4); ctx.lineTo(-7, -3);
+      ctx.moveTo(7, -3); ctx.lineTo(22, -4);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#7f1d1d';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (opts.scared) ctx.ellipse(0, 26, 7, 9, 0, 0, Math.PI * 2);
+      else ctx.arc(0, 21, 12, 0.2, Math.PI - 0.2);
+      ctx.stroke();
+
+      ctx.fillStyle = opts.hair || '#1c1917';
+      ctx.beginPath();
+      ctx.ellipse(0, -15, 43, 30, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function generateDefaultArtwork() {
+      // 1. Maya Portrait
+      {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 640;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 512, 640);
+        const bg = ctx.createLinearGradient(30, 30, 482, 500);
+        bg.addColorStop(0, '#091224'); bg.addColorStop(0.55, '#16324f'); bg.addColorStop(1, '#050811');
+        ctx.fillStyle = bg; ctx.fillRect(30, 30, 452, 470);
+        drawRealisticSubject(ctx, 256, 275, 1.9, { jacket: '#7f1d1d', hair: '#18181b', longHair: true });
+        ctx.fillStyle = '#0f172a'; ctx.font = 'italic 29px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText('Maya Collins — Age 17', 256, 560);
+        ctx.font = '18px monospace'; ctx.fillStyle = '#64748b';
+        ctx.fillText('Last seen: 3 days ago', 256, 598);
+        ART_SLOTS.mayaPortrait.url = c.toDataURL('image/png');
+        THREE_TEXTURES.mayaPortrait = new THREE.CanvasTexture(c);
+      }
+
+      // 2. Siblings Frame
+      {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 600;
+        const ctx = c.getContext('2d');
+        const sky = ctx.createLinearGradient(0, 0, 0, 600);
+        sky.addColorStop(0, '#0f172a'); sky.addColorStop(0.55, '#b45309'); sky.addColorStop(1, '#090d16');
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, 480, 600);
+        drawRealisticSubject(ctx, 175, 325, 1.38, { jacket: '#1e3a5f', hair: '#0f172a', longHair: false });
+        drawRealisticSubject(ctx, 315, 355, 1.26, { jacket: '#7f1d1d', hair: '#18181b', longHair: true });
+        ART_SLOTS.siblingsFrame.url = c.toDataURL('image/png');
+        THREE_TEXTURES.siblingsFrame = new THREE.CanvasTexture(c);
+      }
+
+      // 3. The Glasshouse Party
+      {
+        const c = document.createElement('canvas'); c.width = 560; c.height = 400;
+        const ctx = c.getContext('2d');
+        const neon = ctx.createLinearGradient(0, 0, 560, 400);
+        neon.addColorStop(0, '#1e1b4b'); neon.addColorStop(0.5, '#4c0519'); neon.addColorStop(1, '#042f2e');
+        ctx.fillStyle = neon; ctx.fillRect(0, 0, 560, 400);
+        drawRealisticSubject(ctx, 150, 230, 1.15, { jacket: '#0369a1', hair: '#92400e', longHair: true });
+        drawRealisticSubject(ctx, 285, 225, 1.18, { jacket: '#f8fafc', hair: '#18181b', longHair: true });
+        drawRealisticSubject(ctx, 420, 215, 1.22, { jacket: '#1e293b', hair: '#292524', longHair: false });
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 14px monospace';
+        ctx.fillText('THE GLASSHOUSE BEACH CLUB // 11:48 PM', 18, 28);
+        ART_SLOTS.partyGroup.url = c.toDataURL('image/png');
+      }
+
+      // 4. Vault Photo: Blood on Maya's Sleeve
+      {
+        const c = document.createElement('canvas'); c.width = 520; c.height = 420;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, 520, 420);
+        drawRealisticSubject(ctx, 255, 225, 1.38, { jacket: '#e2e8f0', hair: '#18181b', longHair: true, scared: true });
+        ctx.fillStyle = '#991b1b';
+        ctx.beginPath(); ctx.ellipse(325, 345, 28, 16, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fca5a5'; ctx.font = 'bold 13px monospace';
+        ctx.fillText('VAULT_IMG_09.JPG // 01:12 AM // BASEMENT STAIRWELL', 16, 26);
+        ART_SLOTS.partyBloodSleeve.url = c.toDataURL('image/png');
+      }
+
+      // 5. 2018 Sandy Shore Polaroid
+      {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 540;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#f1f5f9'; ctx.fillRect(0, 0, 480, 540);
+        const dusk = ctx.createLinearGradient(24, 24, 24, 420);
+        dusk.addColorStop(0, '#090d16'); dusk.addColorStop(0.55, '#1e3a5f'); dusk.addColorStop(1, '#082f49');
+        ctx.fillStyle = dusk; ctx.fillRect(24, 24, 432, 396);
+        ctx.fillStyle = '#020617';
+        ctx.beginPath(); ctx.roundRect(225, 285, 205, 48, 10); ctx.fill();
+        drawRealisticSubject(ctx, 145, 290, 1.05, { jacket: '#064e3b', hair: '#292524', longHair: false });
+        ctx.fillStyle = '#0f172a'; ctx.font = 'italic 23px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText('Sandy Shore Party — Aug 17, 2018', 240, 472);
+        ctx.font = '15px monospace'; ctx.fillStyle = '#64748b';
+        ctx.fillText('Ethan & Black Sedan (Night Nicole Vanished)', 240, 505);
+        ART_SLOTS.sandyShore2018.url = c.toDataURL('image/png');
+        THREE_TEXTURES.sandyShore2018 = new THREE.CanvasTexture(c);
+      }
+
+      // 6. Supermarket CCTV (2:05 AM)
+      {
+        const c = document.createElement('canvas'); c.width = 560; c.height = 360;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#061018'; ctx.fillRect(0, 0, 560, 360);
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(30, 210, 500, 110);
+        drawRealisticSubject(ctx, 210, 185, 1.0, { jacket: '#334155', hair: '#18181b', longHair: true });
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(295, 175, 26, 38);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(332, 188, 34, 24);
+        ctx.fillStyle = '#fbbf24'; ctx.fillRect(376, 196, 22, 16);
+        ctx.fillStyle = '#22c55e'; ctx.font = 'bold 14px monospace';
+        ctx.fillText('CAM-01 CHECKOUT // QUICKSTOP 24/7 // 02:05:41 AM', 18, 28);
+        ART_SLOTS.supermarketCctv.url = c.toDataURL('image/png');
+      }
+
+      // 7. Blood-Stained Silver Lighter ('E.V.')
+      {
+        const c = document.createElement('canvas'); c.width = 480; c.height = 360;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 480, 360);
+        const metal = ctx.createLinearGradient(170, 80, 310, 280);
+        metal.addColorStop(0, '#cbd5e1'); metal.addColorStop(0.5, '#64748b'); metal.addColorStop(1, '#334155');
+        ctx.fillStyle = metal;
+        ctx.beginPath(); ctx.roundRect(175, 75, 130, 195, 14); ctx.fill();
+        ctx.fillStyle = '#0f172a'; ctx.font = 'bold 34px Georgia, serif'; ctx.textAlign = 'center';
+        ctx.fillText('E.V.', 240, 215);
+        ctx.fillStyle = 'rgba(153, 27, 27, 0.85)';
+        ctx.beginPath(); ctx.ellipse(272, 235, 28, 18, -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 14px monospace';
+        ctx.fillText('ALLEYWAY EVIDENCE // FRESH BLOOD TRACE', 240, 325);
+        ART_SLOTS.lighterEv.url = c.toDataURL('image/png');
+      }
+
+      // 8. Boathouse & Route 9 Map
+      {
+        const c = document.createElement('canvas'); c.width = 520; c.height = 340;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#05111d'; ctx.fillRect(0, 0, 520, 340);
+        ctx.fillStyle = '#0c4a6e';
+        ctx.beginPath(); ctx.ellipse(360, 195, 130, 95, 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(30, 290); ctx.lineTo(155, 195); ctx.lineTo(255, 155); ctx.stroke();
+        ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(155, 195, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 12px monospace'; ctx.fillText('QUICKSTOP 24/7 (02:05 AM)', 45, 178);
+        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(255, 155, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fca5a5'; ctx.fillText('PINE RIDGE BOATHOUSE', 272, 150);
+        ART_SLOTS.boathouseMap.url = c.toDataURL('image/png');
+      }
+
+      // 9. Smart TV Frozen Home-Cam Playback
+      {
+        const c = document.createElement('canvas'); c.width = 640; c.height = 360;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#030811'; ctx.fillRect(0, 0, 640, 360);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+        for (let y = 0; y < 360; y += 6) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(640, y); ctx.stroke();
+        }
+        drawRealisticSubject(ctx, 435, 210, 1.15, { jacket: '#020617', hair: '#090d16', longHair: false });
+        ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 15px monospace';
+        ctx.fillText('HALLWAY CAM 02 // PAUSED AT 03:12:09 AM (AFTER MAYA VANISHED)', 20, 30);
+        ctx.fillStyle = '#fbbf24'; ctx.font = 'bold 14px monospace';
+        ctx.fillText('INTRUDER DETECTED ENTERING MAYA\'S ROOM — LOCKER CODE: 419', 20, 336);
+        THREE_TEXTURES.tvHomeCam = new THREE.CanvasTexture(c);
+      }
+    }
+
+    generateDefaultArtwork();
+
+    function applyCustomImageToSlot(slotKey, dataUrl) {
+      ART_SLOTS[slotKey].url = dataUrl;
+      const img = new Image();
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.needsUpdate = true;
+        THREE_TEXTURES[slotKey] = tex;
+        if (slotKey === 'mayaPortrait' && polaroidMesh) {
+          polaroidMesh.material.map = tex;
+          polaroidMesh.material.needsUpdate = true;
+        }
+      };
+      img.src = dataUrl;
+    }
+
+    // =========================================================================
+    // 3. SAVE & LOAD SYSTEM (`the_last_seen_save_archive_v1`) + INVENTORY STATE
+    // =========================================================================
+    const SAVE_ARCHIVE_KEY = 'the_last_seen_save_archive_v1';
+
+    const INVENTORY_ITEMS = {
+      brass_key: { id: 'brass_key', icon: '🔑', name: 'Small Brass Key', desc: 'Found inside a hollowed-out thriller novel on Maya\'s bookshelf.' },
+      tv_remote: { id: 'tv_remote', icon: '🎛️', name: 'Smart TV Remote', desc: 'Found on the media console under the wall-mounted TV.' },
+      uv_torch: { id: 'uv_torch', icon: '🔦', name: 'UV Forensic Light', desc: 'Reveals invisible UV ink on walls, bleach smudges, and carpet footprints.' },
+      hidden_frame: { id: 'hidden_frame', icon: '🖼️', name: 'Face-Down Picture Frame', desc: 'Found hidden inside the bottom drawer of Maya\'s study desk.' },
+      micro_sd: { id: 'micro_sd', icon: '💾', name: '64GB Micro-SD Card', desc: 'Hidden behind the rear wooden panel of Maya\'s secret picture frame.' }
+    };
+
+    const DEFAULT_STATE = {
+      mode: 'GATE',
+      activeLocation: 'BEDROOM',
+      playtimeSeconds: 0,
+      playerPos: { x: 0.0, y: 1.62, z: -4.5 },
+      playerYaw: 0.25,
+      playerPitch: -0.06,
+      supermarketUnlocked: false,
+      discoveredClues: [],
+      inventory: [],
+      equippedItem: null,
+      uvLightActive: false,
+      phoneCollected: false,
+      phoneUnlocked: false,
+      vaultUnlocked: false,
+      laptopUnlocked: false,
+      winLoginUnlocked: false,
+      tvOn: false,
+      deskTopOpen: false,
+      deskMidUnlocked: false,
+      deskBottomOpen: false,
+      nightstandUnlocked: false,
+      wardrobeUnlocked: false,
+      backpackUnzipped: false,
+      frameRotY: 0,
+      frameRotX: 0,
+      frameUnlatched: false,
+      frameOpened: false,
+      sdInserted: false,
+      sophieDeletedChat: false,
+      sophieStage: 0,
+      ryanStage: 0,
+      clerkStage: 0,
+      audioAnalyzed: false,
+      phoneApp: 'home',
+      phoneThread: 'sophie'
+    };
+
+    const GAME_STATE = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let saveToastTimeout = null;
+
+    function formatPlaytime(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds || 0));
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      if (hrs > 0) {
+        return `${hrs}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+      }
+      return `${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`;
+    }
+
+    function readSaveArchive() {
+      try {
+        const raw = localStorage.getItem(SAVE_ARCHIVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            autosave: parsed.autosave || null,
+            slots: Array.isArray(parsed.slots) && parsed.slots.length === 3 ? parsed.slots : [null, null, null]
+          };
+        }
+      } catch (e) {}
+      return { autosave: null, slots: [null, null, null] };
+    }
+
+    function writeSaveArchive(archive) {
+      try {
+        localStorage.setItem(SAVE_ARCHIVE_KEY, JSON.stringify(archive));
+      } catch (e) {}
+    }
+
+    function hasAnySavedGame() {
+      const archive = readSaveArchive();
+      return Boolean(archive.autosave || archive.slots.some(s => s !== null));
+    }
+
+    function getMostRecentSaveEntry() {
+      const archive = readSaveArchive();
+      const candidates = [];
+      if (archive.autosave) candidates.push(archive.autosave);
+      archive.slots.forEach(s => { if (s) candidates.push(s); });
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => (b.savedAtMs || 0) - (a.savedAtMs || 0));
+      return candidates[0];
+    }
+
+    function showSaveToast(message = 'Case File Autosaved') {
+      const toast = document.getElementById('save-toast');
+      const textEl = document.getElementById('save-toast-text');
+      const badgeEl = document.getElementById('hud-autosave-indicator');
+      if (textEl) textEl.textContent = message;
+      if (badgeEl) badgeEl.textContent = '● Saved';
+      if (toast) {
+        toast.classList.remove('opacity-0', '-translate-y-4');
+        toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(saveToastTimeout);
+        saveToastTimeout = setTimeout(() => {
+          toast.classList.add('opacity-0', '-translate-y-4');
+          toast.classList.remove('opacity-100', 'translate-y-0');
+        }, 2600);
+      }
+    }
+
+    function buildSnapshotPayload(label) {
+      const snapshotState = JSON.parse(JSON.stringify(GAME_STATE));
+      snapshotState.mode = 'EXPLORE';
+      snapshotState.playerPos = {
+        x: Number(camera.position.x.toFixed(3)),
+        y: Number(camera.position.y.toFixed(3)),
+        z: Number(camera.position.z.toFixed(3))
+      };
+      snapshotState.playerYaw = Number(playerYaw.toFixed(4));
+      snapshotState.playerPitch = Number(playerPitch.toFixed(4));
+
+      return {
+        label,
+        savedAtMs: Date.now(),
+        timestamp: new Date().toLocaleString(),
+        locationName: GAME_STATE.activeLocation === 'SUPERMARKET' ? 'QuickStop 24/7 Supermarket' : "Maya's Bedroom",
+        cluesCount: GAME_STATE.discoveredClues.length,
+        playtimeSeconds: Math.floor(GAME_STATE.playtimeSeconds),
+        state: snapshotState
+      };
+    }
+
+    function triggerAutosave(toastLabel = 'Case File Autosaved') {
+      if (GAME_STATE.mode === 'GATE' || GAME_STATE.mode === 'CINEMATIC') return;
+      const archive = readSaveArchive();
+      archive.autosave = buildSnapshotPayload('AUTOSAVE');
+      writeSaveArchive(archive);
+      showSaveToast(toastLabel);
+    }
+
+    function saveToManualSlot(slotIdx) {
+      const archive = readSaveArchive();
+      archive.slots[slotIdx] = buildSnapshotPayload(`SLOT 0${slotIdx + 1}`);
+      writeSaveArchive(archive);
+      sound.playClueChime();
+      showSaveToast(`Saved to Slot 0${slotIdx + 1}`);
+      openSaveLoadModal();
+    }
+
+    function applyLoadedSnapshot(entry) {
+      if (!entry || !entry.state) return;
+      Object.assign(GAME_STATE, JSON.parse(JSON.stringify(DEFAULT_STATE)), entry.state);
+      syncWorldFromGameState();
+    }
+
+    function loadFromArchiveEntry(type, slotIdx = 0) {
+      const archive = readSaveArchive();
+      const entry = type === 'autosave' ? archive.autosave : archive.slots[slotIdx];
+      if (!entry) return;
+      sound.init();
+      sound.playClueChime();
+      applyLoadedSnapshot(entry);
+      closeInspectModal();
+      const gate = document.getElementById('start-gate');
+      if (!gate.classList.contains('hidden')) {
+        gate.style.opacity = '0';
+        setTimeout(() => gate.classList.add('hidden'), 500);
+      }
+      finishCinematicToGameplay(true);
+      showSaveToast(`Loaded ${entry.label}`);
+    }
+
+    function deleteManualSlot(slotIdx) {
+      const archive = readSaveArchive();
+      archive.slots[slotIdx] = null;
+      writeSaveArchive(archive);
+      sound.playClick(360);
+      openSaveLoadModal();
+    }
+
+    function exportSaveArchiveJSON() {
+      const archive = readSaveArchive();
+      const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `THE_LAST_SEEN_SaveArchive_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      sound.playClueChime();
+      showSaveToast('Save Archive Exported');
+    }
+
+    window.handleImportArchiveJSON = (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed || (!parsed.autosave && !Array.isArray(parsed.slots))) {
+            throw new Error('Invalid format');
+          }
+          writeSaveArchive({
+            autosave: parsed.autosave || null,
+            slots: Array.isArray(parsed.slots) && parsed.slots.length === 3 ? parsed.slots : [null, null, null]
+          });
+          sound.playClueChime();
+          showSaveToast('Save Archive Imported');
+          openSaveLoadModal();
+        } catch (err) {
+          sound.playClick(200);
+          showSaveToast('Invalid Save File');
+        }
+      };
+      reader.readAsText(file);
+    };
+
+    function openSaveLoadModal() {
+      const archive = readSaveArchive();
+      const auto = archive.autosave;
+
+      const autoHtml = auto ? `
+        <div class="p-4 rounded-xl bg-emerald-950/30 border border-emerald-500/45 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono-code text-[10px] font-bold">AUTO-SAVE CHECKPOINT</span>
+              <span class="text-xs text-slate-400 font-mono-code">${auto.timestamp}</span>
+            </div>
+            <div class="text-sm font-semibold text-white">${auto.locationName} &bull; ${auto.cluesCount}/15 Clues &bull; Playtime: ${formatPlaytime(auto.playtimeSeconds)}</div>
+          </div>
+          <button onclick="loadFromArchiveEntry('autosave')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white uppercase tracking-wider shrink-0">
+            Load Autosave
+          </button>
+        </div>
+      ` : `
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 text-xs text-slate-400">
+          No automatic checkpoint recorded yet. Explore Maya's room to trigger automatic saves.
+        </div>
+      `;
+
+      const slotsHtml = archive.slots.map((slot, idx) => `
+        <div class="p-4 rounded-xl bg-slate-900 border ${slot ? 'border-amber-500/45' : 'border-slate-800'} flex flex-col justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-mono-code text-xs font-bold text-amber-300">MANUAL SLOT 0${idx + 1}</span>
+              <span class="font-mono-code text-[10px] text-slate-400">${slot ? slot.timestamp : 'EMPTY'}</span>
+            </div>
+            ${slot ? `
+              <div class="text-xs font-semibold text-slate-100">${slot.locationName}</div>
+              <div class="text-[11px] font-mono-code text-slate-400">Clues: ${slot.cluesCount}/15 &bull; Time: ${formatPlaytime(slot.playtimeSeconds)}</div>
+            ` : `
+              <div class="text-xs text-slate-500 italic py-2">Available investigation slot</div>
+            `}
+          </div>
+          <div class="flex items-center gap-2 pt-1">
+            <button onclick="saveToManualSlot(${idx})" class="flex-1 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-slate-950 font-semibold text-xs uppercase transition">
+              Save Here
+            </button>
+            ${slot ? `
+              <button onclick="loadFromArchiveEntry('slot', ${idx})" class="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold text-xs uppercase transition">
+                Load
+              </button>
+              <button onclick="deleteManualSlot(${idx})" class="px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-rose-900/80 text-slate-300 text-xs transition" title="Delete Slot">
+                🗑️
+              </button>
+            ` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      openInspectModal("Case File Save & Load Manager", `
+        <div class="space-y-5 max-w-4xl mx-auto">
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+            <div>
+              <span class="text-slate-400">Current Session Playtime:</span>
+              <strong class="font-mono-code text-amber-300 ml-1">${formatPlaytime(GAME_STATE.playtimeSeconds)}</strong>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportSaveArchiveJSON()" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-mono-code text-[11px] transition">
+                ⬇ Export JSON Backup
+              </button>
+              <label class="cursor-pointer px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-mono-code text-[11px] transition">
+                ⬆ Import JSON Backup
+                <input type="file" accept=".json,application/json" class="hidden" onchange="handleImportArchiveJSON(event)" />
+              </label>
+            </div>
+          </div>
+
+          ${autoHtml}
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            ${slotsHtml}
+          </div>
+        </div>
+      `);
+    }
+
+    window.saveToManualSlot = saveToManualSlot;
+    window.loadFromArchiveEntry = loadFromArchiveEntry;
+    window.deleteManualSlot = deleteManualSlot;
+    window.exportSaveArchiveJSON = exportSaveArchiveJSON;
+
+    // -------------------------------------------------------------------------
+    // INVENTORY & UV FORENSIC LIGHT LOGIC
+    // -------------------------------------------------------------------------
+    function addInventoryItem(itemId) {
+      if (!GAME_STATE.inventory.includes(itemId)) {
+        GAME_STATE.inventory.push(itemId);
+        GAME_STATE.equippedItem = itemId;
+        if (itemId === 'uv_torch') {
+          setUvLightState(true);
+        }
+        sound.playClueChime();
+        renderInventoryBar();
+        triggerAutosave(`Collected: ${INVENTORY_ITEMS[itemId].name}`);
+      }
+    }
+
+    function setUvLightState(active) {
+      GAME_STATE.uvLightActive = active;
+      if (typeof uvSpotLight !== 'undefined') {
+        uvSpotLight.intensity = active ? 4.2 : 0;
+        uvWallWritingMesh.visible = active;
+        uvWindowSmudgeMesh.visible = active;
+        uvCarpetPrintsGroup.visible = active;
+      }
+      const badge = document.getElementById('hud-uv-status');
+      if (badge) {
+        if (active) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+    }
+
+    function renderInventoryBar() {
+      const bar = document.getElementById('inventory-bar');
+      const eqLabel = document.getElementById('equipped-item-label');
+      if (!GAME_STATE.inventory.length) {
+        bar.innerHTML = `<span class="text-xs text-slate-500 italic px-2">No physical items collected yet...</span>`;
+        eqLabel.textContent = 'Hands: Empty';
+        return;
+      }
+
+      const eqMeta = INVENTORY_ITEMS[GAME_STATE.equippedItem];
+      eqLabel.textContent = eqMeta ? `Equipped: ${eqMeta.icon} ${eqMeta.name}` : 'Hands: Empty';
+
+      bar.innerHTML = GAME_STATE.inventory.map(id => {
+        const it = INVENTORY_ITEMS[id];
+        const active = GAME_STATE.equippedItem === id;
+        const isUvOn = id === 'uv_torch' && GAME_STATE.uvLightActive;
+        return `
+          <button onclick="selectInventoryItem('${id}')"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs shrink-0 transition ${isUvOn ? 'bg-violet-600/30 border-violet-400 text-violet-200 font-semibold shadow-md' : active ? 'bg-amber-500/25 border-amber-400 text-amber-200 font-semibold shadow-md' : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'}">
+            <span>${it.icon}</span>
+            <span>${it.name}${id === 'uv_torch' ? (GAME_STATE.uvLightActive ? ' [ON]' : ' [OFF]') : ''}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.selectInventoryItem = (id) => {
+      sound.playClick(680);
+      if (id === 'uv_torch') {
+        const nextUv = !GAME_STATE.uvLightActive;
+        setUvLightState(nextUv);
+        GAME_STATE.equippedItem = nextUv ? 'uv_torch' : null;
+        renderInventoryBar();
+        if (nextUv) {
+          logClue('uv_forensics');
+          sound.speakAs('ALEX', "The UV light is showing glowing ink above her desk... and chemical shoeprints leading straight to the wardrobe.", true);
+        }
+        return;
+      }
+      GAME_STATE.equippedItem = (GAME_STATE.equippedItem === id) ? null : id;
+      renderInventoryBar();
+      if (id === 'hidden_frame') {
+        renderPictureFrameInspector();
+      }
+    };
+
+    const CLUE_METADATA = {
+      bookshelf_key: { title: "Hollowed Thriller Novel — Small Brass Key", summary: "Found inside a carved-out hardcover book on Maya's bookshelf." },
+      backpack_clues: { title: "Glasshouse VIP Wristband & 2018 Clipping", summary: "Unzipped Maya's backpack: VIP band from 'The Glasshouse' beach club + 2018 Sandy Shore article." },
+      tv_homecam: { title: "Smart TV Frozen Feed — 03:12 AM Intruder", summary: "Turned on the wall TV: hallway camera caught an intruder entering Maya's room 45 mins after she vanished, plus Wardrobe Lock Code '419'." },
+      window_blood: { title: "Fresh Crimson Smudge on Window Latch", summary: "Somebody forced the bedroom window latch from the outside—leaving a fresh blood smear." },
+      uv_forensics: { title: "UV Forensic Scan — Invisible Ink & Shoeprints", summary: "Shined the UV torch across the room: revealed '419' UV wall ink, bleach wipe marks on the window, and shoeprints toward the closet." },
+      wardrobe_safe: { title: "Wardrobe Lockbox (Code 419) — Bloodied Jacket", summary: "Unlocked the closet safe with 419: found Maya's white jacket with blood on the cuff and a note pointing to her desk's middle padlock (739)." },
+      nightstand_diary: { title: "Maya's Coded Leather Diary & UV Light", summary: "Unlocked nightstand with the Brass Key: diary circles '08' & '17' (Aug 17, 2018) and points to the bottom desk drawer." },
+      frame_secret: { title: "Micro-SD Card & 2018 Polaroid (Inside Frame)", summary: "Flipped the hidden frame, unlatched the back, and found a 64GB Micro-SD card, Ethan's 2018 Polaroid, and laptop hint 'SANDY2018'." },
+      vault_party_group: { title: "The Glasshouse Party Photo (11:48 PM)", summary: "Unlocked Calculator Vault (2018): Maya attended an underground beach rave with Sophie and Ryan." },
+      vault_blood_sleeve: { title: "Vault Photo: Blood on Maya's Sleeve", summary: "Taken at 01:12 AM near a basement stairwell: Maya looks terrified with fresh blood on her sleeve." },
+      maya_voicememo: { title: "Maya's Voice Memo ('Dr. Elena Erased It')", summary: "Maya recorded that Dr. Elena drugged Alex and Ethan in 2018 to wipe their memories of Sandy Shore." },
+      sophie_wipe: { title: "Sophie's Remote Chat Wipe & Wave Audio", summary: "Sophie panicked during live chat and wiped their thread—leaving a 3-second audio clip of Maya screaming over ocean waves." },
+      maps_supermarket: { title: "2:05 AM Stop at QuickStop 24/7 Supermarket", summary: "Android Maps Timeline shows Maya drove to QuickStop 24/7 on Route 9 at 2:05 AM." },
+      clerk_testimony: { title: "Night Clerk Toby's Statement", summary: "Cashier Toby confirmed Maya had a bandaged arm, bought bleach & burner SIMs, and was followed into the back alley." },
+      alley_lighter: { title: "Blood-Stained 'E.V.' Lighter & PROJECT_ALEX", summary: "Recovered Ethan's lighter behind the supermarket dumpster and decrypted PROJECT_ALEX on Maya's Windows PC." }
+    };
+
+    function logClue(id) {
+      if (!GAME_STATE.discoveredClues.includes(id)) {
+        GAME_STATE.discoveredClues.push(id);
+        sound.playClueChime();
+        const meta = CLUE_METADATA[id];
+        document.getElementById('clue-counter').textContent = `${GAME_STATE.discoveredClues.length}/15`;
+        document.getElementById('clue-toast-title').textContent = meta.title;
+        document.getElementById('clue-toast-desc').textContent = meta.summary;
+
+        const toast = document.getElementById('clue-toast');
+        toast.classList.remove('translate-x-[135%]');
+        setTimeout(() => toast.classList.add('translate-x-[135%]'), 4800);
+        triggerAutosave('Case File Autosaved');
+      }
+    }
+
+    // =========================================================================
+    // 4. THREE.JS SCENE: EXPANDED 5-ZONE BEDROOM, UV LAYER & SUPERMARKET
+    // =========================================================================
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020408);
+    scene.fog = new THREE.FogExp2(0x040914, 0.036);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.08, 100);
+    camera.rotation.order = 'YXZ';
+
+    const introDarkGroup = new THREE.Group();
+    const exteriorHouseGroup = new THREE.Group();
+    const interiorSuiteGroup = new THREE.Group();
+    const supermarketGroup = new THREE.Group();
+    scene.add(introDarkGroup, exteriorHouseGroup, interiorSuiteGroup, supermarketGroup);
+
+    // Cinematic Intro Sets
+    const darkAmbient = new THREE.PointLight(0x38bdf8, 1.6, 12);
+    darkAmbient.position.set(0, 2.2, 2.5);
+    introDarkGroup.add(darkAmbient);
+
+    const polaroidMat = new THREE.MeshBasicMaterial({ map: THREE_TEXTURES.mayaPortrait, transparent: true, opacity: 0 });
+    const polaroidMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.62), polaroidMat);
+    polaroidMesh.position.set(0, 1.55, -2.4);
+    introDarkGroup.add(polaroidMesh);
+
+    const alexIntroRig = new THREE.Group();
+    const darkSuitMat = new THREE.MeshStandardMaterial({ color: 0x0b1120, roughness: 0.6 });
+    const rimLight = new THREE.SpotLight(0x0ea5e9, 4.5, 10, Math.PI / 4, 0.6);
+    rimLight.position.set(-1.8, 2.8, -1.6);
+    rimLight.target = alexIntroRig;
+    introDarkGroup.add(rimLight);
+
+    const introChair = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.5, 0.65), darkSuitMat); introChair.position.set(0, 0.25, 0);
+    const introTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.72, 16), darkSuitMat); introTorso.position.set(0, 0.85, 0); introTorso.rotation.x = 0.16;
+    const introHead = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 20), darkSuitMat); introHead.position.set(0, 1.32, 0.08); introHead.rotation.x = 0.25;
+    alexIntroRig.add(introChair, introTorso, introHead);
+    alexIntroRig.position.set(0, 0, -2.6);
+    alexIntroRig.visible = false;
+    introDarkGroup.add(alexIntroRig);
+
+    exteriorHouseGroup.visible = false;
+    const moonLight = new THREE.DirectionalLight(0x38bdf8, 1.2); moonLight.position.set(-8, 14, 10);
+    exteriorHouseGroup.add(moonLight);
+
+    const wetGround = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x070d19, roughness: 0.18, metalness: 0.65 }));
+    wetGround.rotation.x = -Math.PI / 2;
+    const houseBody = new THREE.Mesh(new THREE.BoxGeometry(8.5, 5.4, 6.2), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 }));
+    houseBody.position.set(0, 2.7, -12);
+    const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(6.6, 2.4, 4), new THREE.MeshStandardMaterial({ color: 0x060913, roughness: 0.9 }));
+    roofMesh.position.set(0, 6.6, -12); roofMesh.rotation.y = Math.PI / 4;
+    const porchGlow = new THREE.PointLight(0xf59e0b, 2.4, 9); porchGlow.position.set(0, 2.1, -8.5);
+    const mayaExtWindow = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.5), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+    mayaExtWindow.position.set(2.1, 3.8, -8.88);
+    exteriorHouseGroup.add(wetGround, houseBody, roofMesh, porchGlow, mayaExtWindow);
+
+    const rainCount = 1500;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 24;
+      rainPos[i * 3 + 1] = Math.random() * 12;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 24 - 5;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rainParticles = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.055, transparent: true, opacity: 0.52 }));
+    scene.add(rainParticles);
+
+    const bedroomInteractables = [];
+    const marketInteractables = [];
+
+    function registerBedroomObject(mesh, id, label) {
+      mesh.userData = { interactId: id, label };
+      bedroomInteractables.push(mesh);
+    }
+
+    function registerMarketObject(mesh, id, label) {
+      mesh.userData = { interactId: id, label };
+      marketInteractables.push(mesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // EXPANDED 5-ZONE BEDROOM (10.8m x 8.0m) + UV FORENSIC LAYER
+    // -------------------------------------------------------------------------
+    interiorSuiteGroup.visible = false;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x0f1c2e, roughness: 0.85 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.55 });
+    const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+
+    const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.2), new THREE.MeshStandardMaterial({ color: 0x17120e, roughness: 0.55 }));
+    hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.set(0, 0, 1.0);
+    const hallCeiling = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.2), wallMat);
+    hallCeiling.rotation.x = Math.PI / 2; hallCeiling.position.set(0, 3.1, 1.0);
+    const hallWallL = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.1, 5.2), wallMat); hallWallL.position.set(-1.2, 1.55, 1.0);
+    const hallWallR = new THREE.Mesh(new THREE.BoxGeometry(0.15, 3.1, 5.2), wallMat); hallWallR.position.set(1.2, 1.55, 1.0);
+    const hallLight = new THREE.PointLight(0x38bdf8, 1.3, 6.5); hallLight.position.set(0, 2.7, 1.2);
+    interiorSuiteGroup.add(hallFloor, hallCeiling, hallWallL, hallWallR, hallLight);
+
+    function createNameplateTex() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#291d16'; ctx.fillRect(0, 0, 512, 160);
+      ctx.strokeStyle = '#d97706'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, 492, 140);
+      ctx.fillStyle = '#fde68a'; ctx.font = 'italic 46px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText("Maya's Room ♡", 256, 82);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const doorPivot = new THREE.Group(); doorPivot.position.set(-0.54, 0, -1.5);
+    const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.24, 0.08), new THREE.MeshStandardMaterial({ color: 0x291a12, roughness: 0.55 }));
+    doorLeaf.position.set(0.54, 1.12, 0);
+    const nameplateMesh = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.15, 0.02), new THREE.MeshStandardMaterial({ map: createNameplateTex() }));
+    nameplateMesh.position.set(0.54, 1.56, 0.05);
+    doorPivot.add(doorLeaf, nameplateMesh);
+    interiorSuiteGroup.add(doorPivot);
+
+    const alexWalkRig = new THREE.Group();
+    const walkTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.72, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b })); walkTorso.position.y = 1.15;
+    const walkHead = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshStandardMaterial({ color: 0xd1a384 })); walkHead.position.y = 1.66;
+    alexWalkRig.add(walkTorso, walkHead); alexWalkRig.position.set(0, 0, 2.8);
+    interiorSuiteGroup.add(alexWalkRig);
+
+    const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 8.0), new THREE.MeshStandardMaterial({ color: 0x1e1610, roughness: 0.52 }));
+    roomFloor.rotation.x = -Math.PI / 2; roomFloor.position.set(0, 0, -5.5);
+    const roomCeiling = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 8.0), wallMat);
+    roomCeiling.rotation.x = Math.PI / 2; roomCeiling.position.set(0, 3.2, -5.5);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(10.8, 3.2, 0.18), wallMat); backWall.position.set(0, 1.6, -9.5);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 8.0), wallMat); leftWall.position.set(-5.4, 1.6, -5.5);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.2, 8.0), wallMat); rightWall.position.set(5.4, 1.6, -5.5);
+    const frontWallL = new THREE.Mesh(new THREE.BoxGeometry(4.86, 3.2, 0.18), wallMat); frontWallL.position.set(-2.97, 1.6, -1.5);
+    const frontWallR = new THREE.Mesh(new THREE.BoxGeometry(4.86, 3.2, 0.18), wallMat); frontWallR.position.set(2.97, 1.6, -1.5);
+    interiorSuiteGroup.add(roomFloor, roomCeiling, backWall, leftWall, rightWall, frontWallL, frontWallR);
+
+    const rugMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 0.015, 36), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 }));
+    rugMesh.position.set(0, 0.01, -5.4);
+    const deskLampLight = new THREE.PointLight(0xf59e0b, 2.3, 6.5); deskLampLight.position.set(-2.5, 1.5, -8.6);
+    const tvWallGlow = new THREE.PointLight(0x38bdf8, 1.5, 6.5); tvWallGlow.position.set(4.5, 1.8, -5.5);
+    const roomAmbient = new THREE.HemisphereLight(0x1e3a5f, 0x0f172a, 1.05);
+    interiorSuiteGroup.add(rugMesh, deskLampLight, tvWallGlow, roomAmbient);
+
+    // UV FORENSIC LIGHT & GLOWING HIDDEN CLUES (Revealed when UV Torch is toggled ON)
+    const uvSpotLight = new THREE.SpotLight(0x8b5cf6, 0, 8, Math.PI / 4, 0.5);
+    interiorSuiteGroup.add(uvSpotLight, uvSpotLight.target);
+
+    function createUvWallInkTex() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, 512, 256);
+      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 4;
+      ctx.strokeRect(18, 18, 476, 220);
+      ctx.fillStyle = '#e879f9'; ctx.font = 'bold 28px monospace'; ctx.textAlign = 'center';
+      ctx.fillText("THEY ERASED ETHAN'S MEMORY", 256, 85);
+      ctx.fillStyle = '#38bdf8'; ctx.font = 'bold 42px monospace';
+      ctx.fillText("CLOSET LOCK: 419", 256, 155);
+      ctx.fillStyle = '#c084fc'; ctx.font = '18px monospace';
+      ctx.fillText("CHECK BEHIND THE FRAME", 256, 205);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const uvWallWritingMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 0.75),
+      new THREE.MeshBasicMaterial({ map: createUvWallInkTex(), transparent: true, opacity: 0.92 })
+    );
+    uvWallWritingMesh.position.set(-3.7, 1.85, -9.38);
+    uvWallWritingMesh.visible = false;
+    interiorSuiteGroup.add(uvWallWritingMesh);
+
+    const uvWindowSmudgeMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.2, 0.9),
+      new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.35 })
+    );
+    uvWindowSmudgeMesh.rotation.y = -Math.PI / 2;
+    uvWindowSmudgeMesh.position.set(5.26, 1.45, -2.8);
+    uvWindowSmudgeMesh.visible = false;
+    interiorSuiteGroup.add(uvWindowSmudgeMesh);
+
+    const uvCarpetPrintsGroup = new THREE.Group();
+    uvCarpetPrintsGroup.visible = false;
+    for (let i = 0; i < 6; i++) {
+      const printMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.16, 0.32),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.65 })
+      );
+      printMesh.rotation.x = -Math.PI / 2;
+      printMesh.rotation.z = 0.65;
+      printMesh.position.set(4.2 - i * 0.65, 0.025, -3.4 - i * 0.85);
+      uvCarpetPrintsGroup.add(printMesh);
+    }
+    interiorSuiteGroup.add(uvCarpetPrintsGroup);
+
+    // ZONE A: STUDY & TECH DESK (3 Drawers + Laptop + Corkboard)
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 0.95), woodMat); deskTop.position.set(-2.2, 0.78, -8.7);
+    interiorSuiteGroup.add(deskTop);
+    [[-3.25, -9.08], [-1.15, -9.08], [-3.25, -8.32], [-1.15, -8.32]].forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.08), woodMat); leg.position.set(lx, 0.39, lz);
+      interiorSuiteGroup.add(leg);
+    });
+
+    const deskChairGroup = new THREE.Group();
+    const chairSeat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.06, 0.48), darkMetalMat); chairSeat.position.y = 0.46;
+    const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 0.06), darkMetalMat); chairBack.position.set(0, 0.72, 0.2);
+    deskChairGroup.add(chairSeat, chairBack); deskChairGroup.position.set(-2.2, 0, -7.85);
+    interiorSuiteGroup.add(deskChairGroup);
+
+    const deskDrawerTop = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.78), new THREE.MeshStandardMaterial({ color: 0x2b180d }));
+    deskDrawerTop.position.set(-1.55, 0.64, -8.65);
+    const deskDrawerMid = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.78), new THREE.MeshStandardMaterial({ color: 0x24130a }));
+    deskDrawerMid.position.set(-1.55, 0.44, -8.65);
+    const deskDrawerBot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.78), new THREE.MeshStandardMaterial({ color: 0x1d0f08 }));
+    deskDrawerBot.position.set(-1.55, 0.21, -8.65);
+    interiorSuiteGroup.add(deskDrawerTop, deskDrawerMid, deskDrawerBot);
+
+    registerBedroomObject(deskDrawerTop, 'desk_drawer_top', "Desk Top Drawer");
+    registerBedroomObject(deskDrawerMid, 'desk_drawer_mid', "Desk Middle Drawer (Combination Padlock)");
+    registerBedroomObject(deskDrawerBot, 'desk_drawer_bot', "Desk Bottom Drawer");
+
+    const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.28), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.75 }));
+    laptopBase.position.set(-2.35, 0.83, -8.65);
+    const laptopLidPivot = new THREE.Group(); laptopLidPivot.position.set(-2.35, 0.84, -8.79);
+    const laptopLid = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.015, 0.28), new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.8 }));
+    laptopLid.position.set(0, 0.008, 0.14);
+    laptopLidPivot.add(laptopLid);
+    interiorSuiteGroup.add(laptopBase, laptopLidPivot);
+    registerBedroomObject(laptopLid, 'laptop', "Maya's Windows Laptop");
+
+    const photoWallMesh = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.1, 0.04), new THREE.MeshStandardMaterial({ color: 0x3d2415 }));
+    photoWallMesh.position.set(-2.2, 1.9, -9.38);
+    interiorSuiteGroup.add(photoWallMesh);
+    registerBedroomObject(photoWallMesh, 'corkboard', "Investigation Corkboard");
+
+    // ZONE B: BED, PHONE ON PILLOW, LOCKED NIGHTSTAND & HANDBAG
+    const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.36, 2.45), new THREE.MeshStandardMaterial({ color: 0x1e1510 }));
+    bedFrame.position.set(-4.35, 0.18, -4.6);
+    const mattress = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.26, 2.35), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    mattress.position.set(-4.35, 0.48, -4.6);
+    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.12, 0.45), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    pillow.position.set(-4.75, 0.65, -4.6);
+    interiorSuiteGroup.add(bedFrame, mattress, pillow);
+
+    const bedPhoneMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.015, 0.21),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 })
+    );
+    bedPhoneMesh.position.set(-4.65, 0.72, -4.45);
+    bedPhoneMesh.rotation.y = 0.35;
+    interiorSuiteGroup.add(bedPhoneMesh);
+    registerBedroomObject(bedPhoneMesh, 'smartphone', "Maya's Smartphone (Vibrating on Bed)");
+
+    const nightstandBody = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), woodMat);
+    nightstandBody.position.set(-4.95, 0.31, -6.35);
+    const nightstandDrawer = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x29170d }));
+    nightstandDrawer.position.set(-4.62, 0.44, -6.35);
+    interiorSuiteGroup.add(nightstandBody, nightstandDrawer);
+    registerBedroomObject(nightstandDrawer, 'nightstand', "Nightstand Drawer (Keyhole Lock)");
+
+    const handbagMesh = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.18), new THREE.MeshStandardMaterial({ color: 0x4c0519, roughness: 0.45 }));
+    handbagMesh.position.set(-3.25, 0.14, -5.85);
+    handbagMesh.rotation.y = -0.45;
+    interiorSuiteGroup.add(handbagMesh);
+    registerBedroomObject(handbagMesh, 'handbag', "Maya's Leather Handbag");
+
+    // ZONE C: WALL-MOUNTED SMART TV, MEDIA CONSOLE & TV REMOTE
+    const mediaConsole = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.58, 2.2), woodMat);
+    mediaConsole.position.set(4.95, 0.29, -5.5);
+    const tvBezel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 1.85), new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.8 }));
+    tvBezel.position.set(5.26, 1.55, -5.5);
+    const tvScreenMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.76, 0.96),
+      new THREE.MeshBasicMaterial({ color: 0x050912 })
+    );
+    tvScreenMesh.rotation.y = -Math.PI / 2;
+    tvScreenMesh.position.set(5.21, 1.55, -5.5);
+
+    const tvRemoteMesh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.02, 0.22), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    tvRemoteMesh.position.set(4.85, 0.6, -4.9);
+    tvRemoteMesh.rotation.y = 0.28;
+    interiorSuiteGroup.add(mediaConsole, tvBezel, tvScreenMesh, tvRemoteMesh);
+    registerBedroomObject(tvRemoteMesh, 'tv_remote', "Smart TV Remote (on Media Console)");
+    registerBedroomObject(tvScreenMesh, 'smart_tv', "55-Inch Wall Smart TV");
+
+    // ZONE D: TALL BOOKSHELF & BACKPACK CORNER
+    const bookshelfMesh = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.25, 0.48), woodMat);
+    bookshelfMesh.position.set(3.2, 1.125, -9.15);
+    [0.55, 1.05, 1.55, 1.95].forEach((by, idx) => {
+      const bookRow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.26, 0.34),
+        new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x1e3a5f : 0x4c0519, roughness: 0.7 })
+      );
+      bookRow.position.set(3.2, by, -9.1);
+      interiorSuiteGroup.add(bookRow);
+    });
+    interiorSuiteGroup.add(bookshelfMesh);
+    registerBedroomObject(bookshelfMesh, 'bookshelf', "Tall Bookshelf");
+
+    const backpackMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.28), new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.75 }));
+    backpackMesh.position.set(2.15, 0.26, -8.85);
+    backpackMesh.rotation.y = -0.32;
+    backpackMesh.rotation.x = -0.15;
+    interiorSuiteGroup.add(backpackMesh);
+    registerBedroomObject(backpackMesh, 'backpack', "Maya's Zipped Backpack");
+
+    // ZONE E: DOUBLE-DOOR WARDROBE & RAINY WINDOW
+    const wardrobeMesh = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.35, 0.68), new THREE.MeshStandardMaterial({ color: 0x26150c, roughness: 0.55 }));
+    wardrobeMesh.position.set(0.35, 1.175, -9.05);
+    interiorSuiteGroup.add(wardrobeMesh);
+    registerBedroomObject(wardrobeMesh, 'wardrobe', "Double-Door Wardrobe (Scratch Marks & Inner Lockbox)");
+
+    const windowGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.9, 1.55),
+      new THREE.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x082f49, emissiveIntensity: 0.85 })
+    );
+    windowGlass.rotation.y = -Math.PI / 2;
+    windowGlass.position.set(5.3, 1.75, -2.8);
+    interiorSuiteGroup.add(windowGlass);
+    registerBedroomObject(windowGlass, 'bedroom_window', "Rain-Streaked Bedroom Window");
+
+    // -------------------------------------------------------------------------
+    // LOCATION 2: QUICKSTOP 24/7 SUPERMARKET (Route 9)
+    // -------------------------------------------------------------------------
+    supermarketGroup.visible = false;
+    const marketFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.15 }));
+    marketFloor.rotation.x = -Math.PI / 2; marketFloor.position.set(0, 0, -4);
+    const marketCeiling = new THREE.Mesh(new THREE.PlaneGeometry(10, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    marketCeiling.rotation.x = Math.PI / 2; marketCeiling.position.set(0, 3.4, -4);
+    const mWallBack = new THREE.Mesh(new THREE.BoxGeometry(10, 3.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x0f172a })); mWallBack.position.set(0, 1.7, -10);
+    const mWallLeft = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a })); mWallLeft.position.set(-5, 1.7, -4);
+    const mWallRight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a })); mWallRight.position.set(5, 1.7, -4);
+    const mWallFront = new THREE.Mesh(new THREE.BoxGeometry(10, 3.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x091322 })); mWallFront.position.set(0, 1.7, 2);
+
+    const fluoroLight1 = new THREE.PointLight(0xdbeafe, 2.2, 12); fluoroLight1.position.set(-1.5, 3.1, -3.5);
+    const fluoroLight2 = new THREE.PointLight(0x99f6e4, 2.0, 12); fluoroLight2.position.set(2.2, 3.1, -6.5);
+    const marketAmbient = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 0.9);
+    supermarketGroup.add(marketFloor, marketCeiling, mWallBack, mWallLeft, mWallRight, mWallFront, fluoroLight1, fluoroLight2, marketAmbient);
+
+    [-2.4, 0.2].forEach(ax => {
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.85, 4.4), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+      shelf.position.set(ax, 0.925, -4.5);
+      supermarketGroup.add(shelf);
+    });
+
+    const counterMesh = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.98, 0.85), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+    counterMesh.position.set(3.2, 0.49, -2.5);
+    const clerkGroup = new THREE.Group();
+    const clerkBody = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.72, 16), new THREE.MeshStandardMaterial({ color: 0x065f46 })); clerkBody.position.y = 1.15;
+    const clerkHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), new THREE.MeshStandardMaterial({ color: 0xe2b89b })); clerkHead.position.y = 1.66;
+    clerkGroup.add(clerkBody, clerkHead); clerkGroup.position.set(3.9, 0, -2.5);
+    supermarketGroup.add(counterMesh, clerkGroup);
+    registerMarketObject(clerkBody, 'market_clerk', "Night Clerk (Toby)");
+
+    const officeDesk = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.78, 0.8), new THREE.MeshStandardMaterial({ color: 0x1e293b })); officeDesk.position.set(3.4, 0.39, -8.2);
+    const cctvMonitor = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.06), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x15803d, emissiveIntensity: 0.8 }));
+    cctvMonitor.position.set(3.4, 1.05, -8.3);
+    supermarketGroup.add(officeDesk, cctvMonitor);
+    registerMarketObject(cctvMonitor, 'market_cctv', "Manager's Windows CCTV Terminal");
+
+    const alleyDoor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 0.14), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 }));
+    alleyDoor.position.set(-2.6, 1.1, -9.85);
+    supermarketGroup.add(alleyDoor);
+    registerMarketObject(alleyDoor, 'market_alley', "Back Alley Exit Door");
+
+    let playerYaw = 0;
+    let playerPitch = 0;
+
+    function syncWorldFromGameState() {
+      deskDrawerTop.position.z = GAME_STATE.deskTopOpen ? -8.38 : -8.65;
+      deskDrawerMid.position.z = GAME_STATE.deskMidUnlocked ? -8.36 : -8.65;
+      deskDrawerBot.position.z = GAME_STATE.deskBottomOpen ? -8.35 : -8.65;
+      laptopLidPivot.rotation.x = GAME_STATE.winLoginUnlocked ? -1.35 : 0;
+
+      if (GAME_STATE.tvOn && tvScreenMesh) {
+        tvScreenMesh.material.map = THREE_TEXTURES.tvHomeCam;
+        tvScreenMesh.material.color.setHex(0xffffff);
+        tvScreenMesh.material.needsUpdate = true;
+      } else if (tvScreenMesh) {
+        tvScreenMesh.material.map = null;
+        tvScreenMesh.material.color.setHex(0x050912);
+        tvScreenMesh.material.needsUpdate = true;
+      }
+
+      setUvLightState(Boolean(GAME_STATE.uvLightActive));
+      renderInventoryBar();
+      document.getElementById('clue-counter').textContent = `${GAME_STATE.discoveredClues.length}/15`;
+
+      const pb = document.getElementById('btn-hud-phone');
+      if (GAME_STATE.phoneCollected) { pb.classList.remove('hidden'); pb.classList.add('flex'); }
+      else { pb.classList.add('hidden'); pb.classList.remove('flex'); }
+
+      const tb = document.getElementById('btn-hud-travel');
+      if (GAME_STATE.supermarketUnlocked) { tb.classList.remove('hidden'); tb.classList.add('flex'); }
+      else { tb.classList.add('hidden'); tb.classList.remove('flex'); }
+    }
+
+    function switchLocation(loc, preserveSavedCoords = false) {
+      GAME_STATE.activeLocation = loc;
+      if (loc === 'BEDROOM') {
+        interiorSuiteGroup.visible = true;
+        supermarketGroup.visible = false;
+        document.getElementById('hud-location-badge').textContent = "MAYA'S BEDROOM // 02:14 AM";
+        if (preserveSavedCoords && GAME_STATE.playerPos) {
+          camera.position.set(GAME_STATE.playerPos.x, GAME_STATE.playerPos.y, GAME_STATE.playerPos.z);
+          playerYaw = GAME_STATE.playerYaw || 0.25;
+          playerPitch = GAME_STATE.playerPitch || -0.06;
+        } else {
+          camera.position.set(0.0, 1.62, -4.5);
+          playerYaw = 0.25;
+          playerPitch = -0.06;
+        }
+      } else {
+        interiorSuiteGroup.visible = false;
+        supermarketGroup.visible = true;
+        document.getElementById('hud-location-badge').textContent = "QUICKSTOP 24/7 SUPERMARKET // ROUTE 9";
+        if (preserveSavedCoords && GAME_STATE.playerPos) {
+          camera.position.set(GAME_STATE.playerPos.x, GAME_STATE.playerPos.y, GAME_STATE.playerPos.z);
+          playerYaw = GAME_STATE.playerYaw || -0.35;
+          playerPitch = GAME_STATE.playerPitch || -0.05;
+        } else {
+          camera.position.set(1.2, 1.62, -0.4);
+          playerYaw = -0.35;
+          playerPitch = -0.05;
+        }
+      }
+      camera.rotation.set(playerPitch, playerYaw, 0);
+      if (!preserveSavedCoords) {
+        triggerAutosave(`Arrived: ${loc === 'BEDROOM' ? "Maya's Bedroom" : 'QuickStop 24/7'}`);
+      }
+    }
+
+    // =========================================================================
+    // 5. PHASE 1 — CINEMATIC OPENING
+    // =========================================================================
+    const subtitleEl = document.getElementById('cinematic-subtitle');
+    const sceneLabelEl = document.getElementById('cinematic-scene-label');
+    const titleCardEl = document.getElementById('cinematic-title-card');
+    const locationCardEl = document.getElementById('cinematic-location-card');
+    let cinematicTimers = [];
+    let cinematicStartTime = 0;
+    let currentShot = 'NONE';
+
+    function showCinematicLine(character, text) {
+      subtitleEl.style.opacity = '0';
+      setTimeout(() => {
+        subtitleEl.textContent = text;
+        subtitleEl.style.opacity = '1';
+        if (text) sound.speakAs(character, text, true);
+      }, 150);
+    }
+
+    function clearCinematicTimers() {
+      cinematicTimers.forEach(t => clearTimeout(t));
+      cinematicTimers = [];
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.getElementById('voice-hud').classList.add('hidden');
+    }
+
+    function startCinematicSequence() {
+      clearCinematicTimers();
+      GAME_STATE.mode = 'CINEMATIC';
+      cinematicStartTime = performance.now();
+      currentShot = 'SCENE1_DARK';
+
+      document.getElementById('cinematic-ui').classList.remove('hidden');
+      document.getElementById('gameplay-hud').classList.add('hidden');
+      titleCardEl.classList.add('opacity-0');
+      locationCardEl.classList.add('opacity-0');
+      subtitleEl.textContent = '';
+
+      introDarkGroup.visible = true;
+      exteriorHouseGroup.visible = false;
+      interiorSuiteGroup.visible = false;
+      supermarketGroup.visible = false;
+      polaroidMat.opacity = 0;
+      alexIntroRig.visible = false;
+      doorPivot.rotation.y = 0;
+      alexWalkRig.position.set(0, 0, 2.8);
+      camera.position.set(0, 1.55, 0);
+      camera.rotation.set(0, 0, 0);
+      sound.setRainIntensity(0.05);
+
+      const schedule = (ms, fn) => cinematicTimers.push(setTimeout(fn, ms));
+
+      schedule(600, () => {
+        sceneLabelEl.textContent = "Scene 1 // Three Nights Missing";
+        showCinematicLine('ALEX', "Three nights ago... my little sister Maya vanished from behind a locked bedroom door.");
+      });
+      schedule(5600, () => {
+        currentShot = 'SCENE1_PHOTO';
+        showCinematicLine('MAYA', "Alex... if you're listening to this... don't trust anyone in this house...");
+      });
+      schedule(10600, () => {
+        showCinematicLine('ALEX', "The police claim she ran away. They're lying. I know she was trying to uncover what happened to me.");
+      });
+      schedule(15800, () => {
+        currentShot = 'SCENE1_TITLE';
+        subtitleEl.textContent = '';
+        titleCardEl.classList.remove('opacity-0');
+        titleCardEl.classList.add('scale-100');
+      });
+
+      schedule(20200, () => {
+        titleCardEl.classList.add('opacity-0');
+        currentShot = 'SCENE2_ALEX';
+        sceneLabelEl.textContent = "Scene 2 // The Forgotten Week of 2018";
+        polaroidMat.opacity = 0;
+        alexIntroRig.visible = true;
+        camera.position.set(0.65, 1.48, -0.55);
+        camera.lookAt(0, 1.15, -2.6);
+        showCinematicLine('ALEX', "Five years ago, a head injury erased an entire week of my memory. Now the past is repeating—and Maya left clues hidden in her room.");
+      });
+
+      schedule(27500, () => {
+        currentShot = 'SCENE3_EXTERIOR';
+        sceneLabelEl.textContent = "Scene 3 // Returning Home";
+        introDarkGroup.visible = false;
+        exteriorHouseGroup.visible = true;
+        sound.setRainIntensity(0.13);
+        subtitleEl.textContent = '';
+        camera.position.set(-5.2, 2.3, 1.5);
+        camera.lookAt(0, 2.8, -11);
+      });
+
+      schedule(32200, () => {
+        currentShot = 'SCENE3_HALLWAY';
+        exteriorHouseGroup.visible = false;
+        interiorSuiteGroup.visible = true;
+        sound.setRainIntensity(0.05);
+        camera.position.set(0, 1.52, 3.4);
+        camera.lookAt(0, 1.35, -1.5);
+      });
+
+      schedule(35800, () => {
+        currentShot = 'SCENE3_NAMEPLATE';
+        camera.position.set(0.0, 1.56, -0.78);
+        camera.lookAt(0.0, 1.56, -1.5);
+      });
+
+      schedule(38000, () => {
+        currentShot = 'SCENE3_DOOR_OPEN';
+        sound.playDoorCreak();
+      });
+
+      schedule(40200, () => {
+        currentShot = 'SCENE3_ENTER_DESK';
+        alexWalkRig.visible = false;
+        locationCardEl.classList.remove('opacity-0');
+      });
+
+      schedule(44200, () => finishCinematicToGameplay(false));
+    }
+
+    function finishCinematicToGameplay(fromLoadedSave = false) {
+      clearCinematicTimers();
+      GAME_STATE.mode = 'EXPLORE';
+      currentShot = 'GAMEPLAY';
+
+      introDarkGroup.visible = false;
+      exteriorHouseGroup.visible = false;
+      alexWalkRig.visible = false;
+      doorPivot.rotation.y = -1.35;
+
+      document.getElementById('cinematic-ui').classList.add('hidden');
+      document.getElementById('gameplay-hud').classList.remove('hidden');
+
+      syncWorldFromGameState();
+      switchLocation(GAME_STATE.activeLocation || 'BEDROOM', fromLoadedSave);
+      if (!fromLoadedSave) {
+        triggerAutosave('Case File Autosaved');
+      }
+    }
+
+    // Check for existing save archive on splash screen
+    const recentEntry = getMostRecentSaveEntry();
+    if (recentEntry) {
+      const resumeBtn = document.getElementById('btn-continue-save');
+      resumeBtn.classList.remove('hidden');
+      resumeBtn.textContent = `Continue Saved Investigation (${recentEntry.cluesCount}/15 Clues)`;
+      resumeBtn.addEventListener('click', () => {
+        sound.init();
+        applyLoadedSnapshot(recentEntry);
+        const gate = document.getElementById('start-gate');
+        gate.style.opacity = '0';
+        setTimeout(() => {
+          gate.classList.add('hidden');
+          finishCinematicToGameplay(true);
+          showSaveToast(`Resumed ${recentEntry.label}`);
+        }, 650);
+      });
+    }
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      sound.init();
+      const gate = document.getElementById('start-gate');
+      gate.style.opacity = '0';
+      setTimeout(() => {
+        gate.classList.add('hidden');
+        startCinematicSequence();
+      }, 750);
+    });
+
+    document.getElementById('btn-skip-intro').addEventListener('click', () => {
+      sound.playClick(700);
+      finishCinematicToGameplay(false);
+    });
+
+    // Periodic 60-second automatic checkpoint during active gameplay
+    setInterval(() => {
+      if (GAME_STATE.mode === 'EXPLORE' || GAME_STATE.mode === 'INSPECT') {
+        triggerAutosave('Case File Autosaved');
+      }
+    }, 60000);
+
+    // =========================================================================
+    // 6. FIRST-PERSON NAVIGATION & OBJECT RAYCASTING
+    // =========================================================================
+    let isPointerDown = false;
+    let dragMoved = false;
+    let prevPointer = { x: 0, y: 0 };
+    const keysPressed = {};
+    const touchMoveState = { forward: false, backward: false, left: false, right: false };
+
+    const raycaster = new THREE.Raycaster();
+    const centerScreen = new THREE.Vector2(0, 0);
+    let hoveredObject = null;
+
+    window.addEventListener('keydown', (e) => {
+      keysPressed[e.code] = true;
+      if (e.code === 'Escape' && GAME_STATE.mode === 'INSPECT') closeInspectModal();
+    });
+    window.addEventListener('keyup', (e) => { keysPressed[e.code] = false; });
+
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const dir = btn.dataset.move;
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); touchMoveState[dir] = true; });
+      btn.addEventListener('pointerup', (e) => { e.preventDefault(); touchMoveState[dir] = false; });
+      btn.addEventListener('pointerleave', (e) => { e.preventDefault(); touchMoveState[dir] = false; });
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (GAME_STATE.mode !== 'EXPLORE') return;
+      isPointerDown = true;
+      dragMoved = false;
+      prevPointer = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (GAME_STATE.mode !== 'EXPLORE') return;
+      if (isPointerDown) {
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+        playerYaw -= dx * 0.0035;
+        playerPitch = Math.max(-1.1, Math.min(1.1, playerPitch - dy * 0.0032));
+        camera.rotation.set(playerPitch, playerYaw, 0);
+        prevPointer = { x: e.clientX, y: e.clientY };
+      }
+      const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      updateRaycastHover(ndc);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      if (GAME_STATE.mode !== 'EXPLORE') { isPointerDown = false; return; }
+      if (isPointerDown && !dragMoved) {
+        const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+        updateRaycastHover(ndc);
+        if (hoveredObject) triggerObjectInspection(hoveredObject.userData.interactId);
+      }
+      isPointerDown = false;
+    });
+
+    function updateRaycastHover(ndcCoords) {
+      raycaster.setFromCamera(ndcCoords, camera);
+      const activeList = GAME_STATE.activeLocation === 'BEDROOM' ? bedroomInteractables : marketInteractables;
+      const hits = raycaster.intersectObjects(activeList, false);
+      const labelEl = document.getElementById('hover-label');
+      const reticleEl = document.getElementById('reticle');
+
+      if (hits.length > 0 && hits[0].distance < 7.2) {
+        hoveredObject = hits[0].object;
+        labelEl.textContent = hoveredObject.userData.label;
+        labelEl.style.opacity = '1';
+        reticleEl.style.transform = 'scale(1.85)';
+        reticleEl.style.borderColor = '#fbbf24';
+        canvas.style.cursor = 'pointer';
+      } else {
+        hoveredObject = null;
+        labelEl.style.opacity = '0';
+        reticleEl.style.transform = 'scale(1)';
+        reticleEl.style.borderColor = 'rgba(255,255,255,0.6)';
+        canvas.style.cursor = 'grab';
+      }
+    }
+
+    function updatePlayerMovement(dt) {
+      if (GAME_STATE.mode !== 'EXPLORE') return;
+      const speed = 3.0 * dt;
+      const forward = new THREE.Vector3(-Math.sin(playerYaw), 0, -Math.cos(playerYaw));
+      const right = new THREE.Vector3(Math.cos(playerYaw), 0, -Math.sin(playerYaw));
+
+      let moveZ = 0, moveX = 0;
+      if (keysPressed['KeyW'] || keysPressed['ArrowUp'] || touchMoveState.forward) moveZ += 1;
+      if (keysPressed['KeyS'] || keysPressed['ArrowDown'] || touchMoveState.backward) moveZ -= 1;
+      if (keysPressed['KeyA'] || keysPressed['ArrowLeft'] || touchMoveState.left) moveX -= 1;
+      if (keysPressed['KeyD'] || keysPressed['ArrowRight'] || touchMoveState.right) moveX += 1;
+
+      if (moveZ !== 0 || moveX !== 0) {
+        const nextPos = camera.position.clone();
+        nextPos.addScaledVector(forward, moveZ * speed);
+        nextPos.addScaledVector(right, moveX * speed);
+
+        if (GAME_STATE.activeLocation === 'BEDROOM') {
+          nextPos.x = Math.max(-3.1, Math.min(4.2, nextPos.x));
+          nextPos.z = Math.max(-7.6, Math.min(-2.2, nextPos.z));
+        } else {
+          nextPos.x = Math.max(-4.2, Math.min(4.2, nextPos.x));
+          nextPos.z = Math.max(-9.1, Math.min(1.2, nextPos.z));
+        }
+        camera.position.copy(nextPos);
+        updateRaycastHover(centerScreen);
+      }
+    }
+
+    // =========================================================================
+    // 7. MODALS, NON-LINEAR OBJECTS, DRAG-TO-ROTATE FRAME & OS INTERFACES
+    // =========================================================================
+    const modalEl = document.getElementById('inspect-modal');
+    const modalTitleEl = document.getElementById('modal-title');
+    const modalBodyEl = document.getElementById('modal-body');
+
+    function openInspectModal(title, htmlContent) {
+      GAME_STATE.mode = 'INSPECT';
+      modalTitleEl.textContent = title;
+      modalBodyEl.innerHTML = htmlContent;
+      modalEl.classList.remove('hidden');
+    }
+
+    function closeInspectModal() {
+      sound.playClick(420);
+      modalEl.classList.add('hidden');
+      GAME_STATE.mode = 'EXPLORE';
+    }
+
+    document.getElementById('btn-close-modal').addEventListener('click', closeInspectModal);
+    document.getElementById('btn-journal').addEventListener('click', () => { sound.playClick(740); openEvidenceModal(); });
+    document.getElementById('btn-save-load').addEventListener('click', () => { sound.playClick(750); openSaveLoadModal(); });
+    document.getElementById('btn-custom-photos').addEventListener('click', () => { sound.playClick(760); openCustomPhotoStudio(); });
+    document.getElementById('btn-hud-phone').addEventListener('click', () => { sound.playClick(720); renderAndroidOS(); });
+    document.getElementById('btn-hud-travel').addEventListener('click', () => { sound.playClick(700); openFastTravelModal(); });
+    document.getElementById('btn-audio-toggle').addEventListener('click', (e) => {
+      e.target.textContent = sound.toggleMute() ? '🔇' : '🔊';
+    });
+
+    function openCustomPhotoStudio() {
+      const cards = Object.keys(ART_SLOTS).map(key => `
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2.5">
+          <img src="${ART_SLOTS[key].url}" alt="${ART_SLOTS[key].label}" class="w-full h-28 object-cover rounded-lg border border-slate-700" />
+          <div class="text-xs font-medium text-slate-200 leading-snug">${ART_SLOTS[key].label}</div>
+          <label class="cursor-pointer text-center py-1.5 px-3 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-[11px] font-semibold text-white transition">
+            Upload AI Image
+            <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, '${key}')" />
+          </label>
+        </div>
+      `).join('');
+
+      openInspectModal("Custom AI Photo Studio", `
+        <div class="space-y-4">
+          <p class="text-xs text-slate-300">Upload your own AI images to replace any photo, Polaroid, or CCTV feed inside the 3D scene and digital devices.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">${cards}</div>
+        </div>
+      `);
+    }
+
+    window.handlePhotoUpload = (event, slotKey) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        applyCustomImageToSlot(slotKey, ev.target.result);
+        sound.playClueChime();
+        openCustomPhotoStudio();
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function openFastTravelModal() {
+      openInspectModal("Route 9 Map — Fast Travel", `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center">
+          <img src="${ART_SLOTS.boathouseMap.url}" alt="Route 9 Map" class="w-full rounded-xl border border-slate-700 shadow-xl" />
+          <div class="space-y-3">
+            <button onclick="travelTo('BEDROOM')" class="w-full p-4 rounded-xl text-left border transition ${GAME_STATE.activeLocation === 'BEDROOM' ? 'bg-amber-950/40 border-amber-500 text-amber-200' : 'bg-slate-900 border-slate-800 hover:border-slate-600'}">
+              <div class="text-sm font-semibold">1. Collins Residence — Maya's Bedroom</div>
+              <div class="text-xs text-slate-400 mt-1">5-zone bedroom with drawers, wardrobe, Smart TV, Android phone &amp; Windows PC.</div>
+            </button>
+            <button onclick="travelTo('SUPERMARKET')" class="w-full p-4 rounded-xl text-left border transition ${GAME_STATE.activeLocation === 'SUPERMARKET' ? 'bg-emerald-950/40 border-emerald-500 text-emerald-200' : 'bg-slate-900 border-slate-800 hover:border-slate-600'}">
+              <div class="text-sm font-semibold">2. QuickStop 24/7 Supermarket (Route 9)</div>
+              <div class="text-xs text-slate-400 mt-1">Visited by Maya at 2:05 AM. Check the night clerk, CCTV office, and back alley.</div>
+            </button>
+          </div>
+        </div>
+      `);
+    }
+
+    window.travelTo = (loc) => {
+      sound.playClick(620);
+      closeInspectModal();
+      switchLocation(loc, false);
+    };
+
+    function openEvidenceModal() {
+      const allIds = Object.keys(CLUE_METADATA);
+      const html = allIds.map(id => {
+        const found = GAME_STATE.discoveredClues.includes(id);
+        const meta = CLUE_METADATA[id];
+        return `
+          <div class="p-3.5 rounded-xl border ${found ? 'bg-slate-900/95 border-amber-500/45' : 'bg-slate-900/35 border-slate-800/70 opacity-60'}">
+            <div class="text-[11px] font-mono-code uppercase ${found ? 'text-amber-400' : 'text-slate-500'}">
+              ${found ? '● Recorded' : '○ Undiscovered'}
+            </div>
+            <div class="text-sm font-semibold text-slate-100 mt-1">${found ? meta.title : '???'}</div>
+            <p class="text-xs text-slate-400 mt-1 leading-relaxed">${found ? meta.summary : 'Explore the environment and solve locks to uncover.'}</p>
+          </div>
+        `;
+      }).join('');
+
+      openInspectModal(`Case Evidence Log (${GAME_STATE.discoveredClues.length}/15)`, `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${html}</div>
+      `);
+    }
+
+    // -------------------------------------------------------------------------
+    // NON-LINEAR OBJECT INTERACTIONS (ALL 5 ZONES OF MAYA'S BEDROOM)
+    // -------------------------------------------------------------------------
+    function triggerObjectInspection(id) {
+      sound.playClick(640);
+
+      if (id === 'smartphone') {
+        GAME_STATE.phoneCollected = true;
+        const pb = document.getElementById('btn-hud-phone');
+        pb.classList.remove('hidden'); pb.classList.add('flex');
+        triggerAutosave('Case File Autosaved');
+        renderAndroidOS();
+      } else if (id === 'laptop') {
+        laptopLidPivot.rotation.x = -1.35;
+        renderWindowsOS('desktop');
+      } else if (id === 'bookshelf') {
+        renderBookshelfPuzzle();
+      } else if (id === 'backpack') {
+        GAME_STATE.backpackUnzipped = true;
+        logClue('backpack_clues');
+        sound.playPaperRustle();
+        openInspectModal("Maya's Backpack — Pockets Searched", `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-xs">
+            <div class="p-4 rounded-xl bg-slate-900 border border-sky-500/40 space-y-2">
+              <div class="font-mono-code text-sky-400 font-bold">FRONT ZIPPER POCKET</div>
+              <div class="text-sm font-semibold text-white">Torn Neon Wristband: "THE GLASSHOUSE VIP"</div>
+              <p class="text-slate-300 leading-relaxed">
+                Stamped with last Friday's date—the exact night Maya disappeared. Everyone swore she stayed home studying.
+              </p>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900 border border-amber-500/40 space-y-2">
+              <div class="font-mono-code text-amber-400 font-bold">INNER SLEEVE CLIPPING</div>
+              <div class="text-sm font-semibold text-white">August 19, 2018 — Coastal Tribune</div>
+              <p class="text-slate-300 leading-relaxed">
+                <em>"Nicole Vance (18) Presumed Drowned After Sandy Shore Beach Club Party; Companion Ethan Vance Treated for Head Trauma."</em>
+              </p>
+            </div>
+          </div>
+        `);
+      } else if (id === 'handbag') {
+        sound.playPaperRustle();
+        openInspectModal("Maya's Leather Handbag", `
+          <div class="max-w-lg mx-auto p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3 text-xs">
+            <div class="font-mono-code text-amber-400 font-bold">CONTENTS EXAMINED</div>
+            <p class="text-slate-200 leading-relaxed">
+              Inside Maya's handbag: her school ID, lip balm, and a crumpled pharmacy receipt for <strong>sterile gauze and antiseptic</strong> bought at 4:30 PM on the day she vanished—hours <em>before</em> the party even started.
+            </p>
+            <p class="text-slate-400 italic">She knew she was walking into danger that night.</p>
+          </div>
+        `);
+      } else if (id === 'tv_remote') {
+        addInventoryItem('tv_remote');
+        openInspectModal("Smart TV Remote Collected", `
+          <div class="p-5 text-center space-y-2 text-xs">
+            <div class="text-3xl">🎛️</div>
+            <div class="text-sm font-semibold text-white">Picked up Smart TV Remote</div>
+            <p class="text-slate-300">Click the 55-inch wall-mounted TV to power it on.</p>
+          </div>
+        `);
+      } else if (id === 'smart_tv') {
+        if (!GAME_STATE.inventory.includes('tv_remote') && !GAME_STATE.tvOn) {
+          openInspectModal("55-Inch Wall Smart TV (Standby)", `
+            <div class="p-6 text-center space-y-2 text-xs">
+              <div class="text-3xl">📺</div>
+              <div class="text-sm font-semibold text-slate-200">Screen Powered Off (Red Standby LED)</div>
+              <p class="text-slate-400">There are no physical buttons on the bezel. Look around the media console for the remote.</p>
+            </div>
+          `);
+        } else {
+          GAME_STATE.tvOn = true;
+          tvScreenMesh.material.map = THREE_TEXTURES.tvHomeCam;
+          tvScreenMesh.material.color.setHex(0xffffff);
+          tvScreenMesh.material.needsUpdate = true;
+          logClue('tv_homecam');
+          sound.speakAs('ALEX', "Wait a second... that's our hallway camera at 3:12 AM—forty-five minutes after Maya vanished. Someone came inside her room.", true);
+          openInspectModal("Smart TV — Paused Home-Security Playback", `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center text-xs">
+              <img src="${ART_SLOTS.supermarketCctv.url}" alt="Smart TV Playback" class="w-full rounded-xl border border-sky-500/50 shadow-2xl" />
+              <div class="space-y-3">
+                <div class="font-mono-code text-sky-400 font-bold">HALLWAY CAM 02 // PAUSED FRAME</div>
+                <p class="text-slate-200 leading-relaxed">
+                  Maya had mirrored her home-security app onto the bedroom TV before leaving. An unknown figure entered her bedroom at <strong>03:12:09 AM</strong>.
+                </p>
+                <div class="p-3 rounded-lg bg-slate-900 border border-amber-500/40 font-mono-code text-amber-300">
+                  PINNED SMART-HOME NOTE: "Wardrobe Inner Lockbox PIN: <strong>419</strong>"
+                </div>
+              </div>
+            </div>
+          `);
+        }
+      } else if (id === 'bedroom_window') {
+        logClue('window_blood');
+        sound.speakAs('ALEX', "Fresh blood on the window latch... someone didn't use the bedroom door.", true);
+        openInspectModal("Bedroom Window Latch", `
+          <div class="max-w-lg mx-auto p-5 rounded-xl bg-rose-950/30 border border-rose-500/50 space-y-2.5 text-xs">
+            <div class="font-mono-code text-rose-400 font-bold">FORENSIC OBSERVATION</div>
+            <p class="text-slate-200 leading-relaxed">
+              The second-floor window latch is bent outward, and there is a <strong>smear of dried crimson blood</strong> on the brass handle.
+              ${GAME_STATE.uvLightActive ? '<span class="text-violet-300 block mt-2">🔦 UV SCAN: Glowing chemical bleach wipe marks surround the frame—someone tried to sanitize their fingerprints!</span>' : ''}
+            </p>
+          </div>
+        `);
+      } else if (id === 'wardrobe') {
+        renderWardrobePuzzle();
+      } else if (id === 'nightstand') {
+        if (!GAME_STATE.nightstandUnlocked) {
+          if (GAME_STATE.equippedItem === 'brass_key') {
+            sound.playLatchClick();
+            GAME_STATE.nightstandUnlocked = true;
+            addInventoryItem('uv_torch');
+            logClue('nightstand_diary');
+            renderNightstandContents();
+          } else {
+            openInspectModal("Nightstand Drawer — Locked", `
+              <div class="p-6 text-center space-y-3 text-xs">
+                <div class="text-3xl">🔒</div>
+                <div class="text-sm font-semibold text-amber-300">Small Brass Keyhole</div>
+                <p class="text-slate-400">
+                  ${GAME_STATE.inventory.includes('brass_key')
+                    ? "Select the Small Brass Key in your bottom inventory bar, then click this drawer again."
+                    : "Locked tight. Search the bedroom for a small key."}
+                </p>
+              </div>
+            `);
+          }
+        } else {
+          renderNightstandContents();
+        }
+      } else if (id === 'desk_drawer_top') {
+        GAME_STATE.deskTopOpen = true;
+        deskDrawerTop.position.z = -8.38;
+        sound.playPaperRustle();
+        openInspectModal("Desk Top Drawer", `
+          <div class="max-w-lg mx-auto p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2 text-xs">
+            <div class="font-mono-code text-slate-400">ORDINARY SCHOOL SUPPLIES</div>
+            <p class="text-slate-200 leading-relaxed">
+              Pens, sticky notes, tangled charging cables, and a geometry textbook. Nothing hidden here—check the middle and bottom drawers.
+            </p>
+          </div>
+        `);
+      } else if (id === 'desk_drawer_mid') {
+        renderDeskMiddlePadlock();
+      } else if (id === 'desk_drawer_bot') {
+        GAME_STATE.deskBottomOpen = true;
+        deskDrawerBot.position.z = -8.35;
+        addInventoryItem('hidden_frame');
+        renderPictureFrameInspector();
+      } else if (id === 'corkboard') {
+        openInspectModal("Maya's Red-String Investigation Corkboard", `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center text-xs">
+            <img src="${ART_SLOTS.sandyShore2018.url}" alt="Sandy Shore 2018" class="w-full rounded-xl border border-slate-700" />
+            <div class="space-y-3">
+              <div class="font-mono-code text-rose-400 font-bold">TWO TIMELINES LINKED IN RED STRING</div>
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                <strong class="text-amber-300">August 17, 2018 — Sandy Shore Beach Club:</strong> Nicole Vance vanishes; Alex &amp; Ethan both suffer unexplained 7-day amnesia.
+              </div>
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                <strong class="text-sky-300">November 17, 2026 — The Glasshouse Beach Club:</strong> Same promoters, same coastal pier, same cover-up by Detective Harris &amp; Dr. Elena Vance.
+              </div>
+            </div>
+          </div>
+        `);
+      } else if (id === 'market_clerk') {
+        renderClerkInterrogation();
+      } else if (id === 'market_cctv') {
+        renderSupermarketCCTV();
+      } else if (id === 'market_alley') {
+        logClue('alley_lighter');
+        sound.speakAs('ALEX', "Ethan's silver lighter... and that blood on the steel is fresh. He's alive, and he was here with Maya.", true);
+        openInspectModal("Back Alley Dumpster — Forensic Find", `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-5 items-center text-xs">
+            <img src="${ART_SLOTS.lighterEv.url}" alt="Engraved Lighter" class="w-full rounded-xl border border-slate-700 shadow-2xl" />
+            <div class="space-y-3">
+              <div class="font-mono-code text-rose-400 uppercase font-bold">RECOVERED BEHIND QUICKSTOP 24/7</div>
+              <h4 class="text-base font-semibold text-white">Silver Zippo Lighter Engraved "E.V."</h4>
+              <p class="text-slate-300 leading-relaxed">
+                This belongs to <strong>Ethan Vance</strong>—who vanished after the 2018 Sandy Shore tragedy. Fresh blood traces prove Ethan was in this alley with Maya three nights ago.
+              </p>
+            </div>
+          </div>
+        `);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // BOOKSHELF PUZZLE -> HOLLOWED NOVEL -> SMALL BRASS KEY
+    // -------------------------------------------------------------------------
+    function renderBookshelfPuzzle(selectedBook = null) {
+      const books = [
+        { id: 'bio', title: 'AP Biology Vol. II', note: 'Highlighted chapter on neuro-chemistry and memory consolidation.' },
+        { id: 'poetry', title: 'Collected Poems of Edgar Allan Poe', note: 'A pressed dried rose tucked between pages 44 and 45.' },
+        { id: 'hollow', title: 'The Silent Shore (Hardcover Novel)', note: 'hollow' },
+        { id: 'yearbook', title: 'Pine Ridge High Yearbook 2018', note: 'Someone circled Ethan Vance, Nicole Vance, and Alex Collins in red marker.' }
+      ];
+
+      let detailHtml = `<p class="text-xs text-slate-400">Click any book on Maya's shelf to pull it out and inspect it.</p>`;
+      if (selectedBook === 'hollow') {
+        addInventoryItem('brass_key');
+        logClue('bookshelf_key');
+        detailHtml = `
+          <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/50 space-y-2 text-xs">
+            <div class="font-mono-code text-amber-400 font-bold">✦ HOLLOWED-OUT COMPARTMENT FOUND!</div>
+            <p class="text-slate-200">The pages inside <em>The Silent Shore</em> were carved out with an exacto knife. Resting inside is a <strong>Small Brass Key</strong>.</p>
+          </div>
+        `;
+      } else if (selectedBook) {
+        const b = books.find(x => x.id === selectedBook);
+        detailHtml = `
+          <div class="p-4 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200">
+            <strong>${b.title}:</strong> ${b.note}
+          </div>
+        `;
+      }
+
+      openInspectModal("Maya's Tall Bookshelf", `
+        <div class="space-y-4 max-w-2xl mx-auto">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${books.map(b => `
+              <button onclick="renderBookshelfPuzzle('${b.id}')" class="p-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-left text-xs font-medium text-slate-100 transition">
+                📕 ${b.title}
+              </button>
+            `).join('')}
+          </div>
+          ${detailHtml}
+        </div>
+      `);
+    }
+    window.renderBookshelfPuzzle = renderBookshelfPuzzle;
+
+    // -------------------------------------------------------------------------
+    // NIGHTSTAND CONTENTS (DIARY + UV FORENSIC LIGHT)
+    // -------------------------------------------------------------------------
+    function renderNightstandContents() {
+      openInspectModal("Unlocked Nightstand Drawer", `
+        <div class="space-y-4 max-w-xl mx-auto text-xs">
+          <div class="p-4 rounded-xl bg-[#f5efe6] text-slate-900 border-l-8 border-rose-900 space-y-2">
+            <div class="font-mono-code text-[11px] font-bold text-rose-900">MAYA'S LEATHER DIARY — FINAL ENTRY</div>
+            <p class="font-handwriting text-2xl leading-snug">
+              "August <span class="underline decoration-rose-700 font-bold">08</span> / <span class="underline decoration-rose-700 font-bold">17</span> changed everything for Alex and Ethan. If I don't make it back tonight, check the bottom drawer of my desk—and shine the UV torch above my desk wall."
+            </p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-violet-950/50 border border-violet-500/50 text-violet-200">
+            🔦 <strong>UV Forensic Light</strong> added &amp; activated! Look at the wall above Maya's desk, the window glass, and the carpet.
+          </div>
+        </div>
+      `);
+    }
+
+    // -------------------------------------------------------------------------
+    // WARDROBE PUZZLE (CODE 419 -> BLOODIED JACKET + DESK PADLOCK 739)
+    // -------------------------------------------------------------------------
+    function renderWardrobePuzzle(err = '') {
+      if (GAME_STATE.wardrobeUnlocked) {
+        logClue('wardrobe_safe');
+        openInspectModal("Wardrobe Inner Lockbox (Unlocked)", `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center text-xs">
+            <img src="${ART_SLOTS.partyBloodSleeve.url}" alt="Bloodied Jacket" class="w-full rounded-xl border border-rose-500/50" />
+            <div class="space-y-3">
+              <div class="font-mono-code text-rose-400 font-bold">EVIDENCE FOUND INSIDE CLOSET</div>
+              <p class="text-slate-200 leading-relaxed">
+                Hanging inside the wardrobe is Maya's white party jacket—with a dried crimson stain on the cuff. Tucked inside the inner pocket is a tag reading:
+              </p>
+              <div class="p-3 rounded-lg bg-slate-900 border border-amber-500/40 font-mono-code text-amber-300">
+                DESK MIDDLE PADLOCK COMBINATION: <strong>739</strong>
+              </div>
+            </div>
+          </div>
+        `);
+        return;
+      }
+
+      openInspectModal("Wardrobe Inner Lockbox", `
+        <div class="max-w-xs mx-auto text-center space-y-3 py-3 text-xs">
+          <div class="text-3xl">🔐</div>
+          <div class="font-semibold text-amber-300">3-Digit Wardrobe Lockbox</div>
+          <p class="text-slate-400">Fresh scratch marks surround the wardrobe handle. Enter the 3-digit PIN to open the inner lockbox.</p>
+          <input id="wardrobe-code-input" type="text" maxlength="3" placeholder="•••"
+            class="w-28 mx-auto block text-center font-mono-code text-xl tracking-[0.4em] px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-amber-300" />
+          ${err ? `<div class="text-rose-400">${err}</div>` : ''}
+          <button onclick="tryUnlockWardrobe()" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 font-semibold text-slate-950 uppercase">
+            Unlock
+          </button>
+        </div>
+      `);
+    }
+
+    window.tryUnlockWardrobe = () => {
+      const v = (document.getElementById('wardrobe-code-input')?.value || '').trim();
+      if (v === '419') {
+        sound.playLatchClick();
+        GAME_STATE.wardrobeUnlocked = true;
+        triggerAutosave('Unlocked Wardrobe Lockbox');
+        renderWardrobePuzzle();
+      } else {
+        sound.playClick(220);
+        renderWardrobePuzzle('Incorrect 3-digit code.');
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // DESK MIDDLE DRAWER PADLOCK (CODE 739 -> DR. ELENA VANCE MEDICAL PRESCRIPTION)
+    // -------------------------------------------------------------------------
+    function renderDeskMiddlePadlock(err = '') {
+      if (GAME_STATE.deskMidUnlocked) {
+        deskDrawerMid.position.z = -8.36;
+        openInspectModal("Desk Middle Drawer (Unlocked)", `
+          <div class="max-w-lg mx-auto p-4 rounded-xl bg-slate-900 border border-purple-500/50 space-y-2.5 text-xs">
+            <div class="font-mono-code text-purple-400 font-bold">CONFIDENTIAL MEDICAL FILE — STOLEN BY MAYA</div>
+            <p class="text-slate-200 leading-relaxed">
+              <strong>Patient:</strong> Alex Collins &amp; Ethan Vance (Aug 18, 2018)<br/>
+              <strong>Attending Neuro-Psychiatrist:</strong> Dr. Elena Vance<br/>
+              <strong>Administered Compound:</strong> <em>Compound MX-9 (Experimental Retrograde Amnesia Inducer)</em>.
+            </p>
+            <p class="text-amber-300">
+              Your memory loss wasn't an accident—Dr. Elena chemically erased what you saw in 2018!
+            </p>
+          </div>
+        `);
+        return;
+      }
+
+      openInspectModal("Desk Middle Drawer — Combination Padlock", `
+        <div class="max-w-xs mx-auto text-center space-y-3 py-3 text-xs">
+          <div class="text-3xl">🔒</div>
+          <div class="font-semibold text-amber-300">3-Digit Padlock</div>
+          <p class="text-slate-400">Enter the 3-digit combination to open the middle drawer.</p>
+          <input id="desk-mid-input" type="text" maxlength="3" placeholder="•••"
+            class="w-28 mx-auto block text-center font-mono-code text-xl tracking-[0.4em] px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-amber-300" />
+          ${err ? `<div class="text-rose-400">${err}</div>` : ''}
+          <button onclick="tryUnlockDeskMid()" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 font-semibold text-slate-950 uppercase">
+            Open Padlock
+          </button>
+        </div>
+      `);
+    }
+
+    window.tryUnlockDeskMid = () => {
+      const v = (document.getElementById('desk-mid-input')?.value || '').trim();
+      if (v === '739') {
+        sound.playLatchClick();
+        GAME_STATE.deskMidUnlocked = true;
+        triggerAutosave('Unlocked Desk Padlock');
+        renderDeskMiddlePadlock();
+      } else {
+        sound.playClick(220);
+        renderDeskMiddlePadlock('Wrong combination.');
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // DRAG-TO-ROTATE 3D PICTURE FRAME (4 CLICKABLE BRASS LATCHES ON BACK)
+    // -------------------------------------------------------------------------
+    function renderPictureFrameInspector() {
+      openInspectModal("Face-Down Picture Frame (Found in Bottom Drawer)", `
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-center">
+          <div class="lg:col-span-3 flex flex-col items-center justify-center bg-slate-900/85 border border-slate-800 rounded-2xl p-6 min-h-[380px] relative overflow-hidden"
+               id="frame-drag-zone" style="perspective: 1100px; cursor: grab;">
+            <div class="absolute top-3 left-3 text-[11px] font-mono-code text-slate-400">
+              Drag directly on the frame to spin it 360° in 3D
+            </div>
+
+            <div id="frame-3d-cube" class="relative w-56 h-72"
+                 style="transform-style: preserve-3d; transform: rotateX(${GAME_STATE.frameRotX}deg) rotateY(${GAME_STATE.frameRotY}deg);">
+              <!-- FRONT -->
+              <div class="absolute inset-0 rounded-xl border-[12px] border-[#451a03] shadow-2xl overflow-hidden bg-slate-950"
+                   style="backface-visibility: hidden; transform: translateZ(10px);">
+                <img src="${ART_SLOTS.siblingsFrame.url}" alt="Maya and Alex" class="w-full h-full object-cover pointer-events-none" />
+              </div>
+
+              <!-- BACK -->
+              <div class="absolute inset-0 rounded-xl border-[12px] border-[#361503] bg-[#1a0f0a] shadow-2xl overflow-hidden"
+                   style="backface-visibility: hidden; transform: rotateY(180deg) translateZ(10px);">
+                <!-- Hidden Compartment Inside -->
+                <div class="absolute inset-2 bg-slate-950 rounded-lg p-3 flex flex-col justify-between border border-amber-500/40">
+                  <div class="bg-[#fef3c7] text-slate-900 p-2 rounded shadow border-l-4 border-rose-700">
+                    <div class="font-mono-code text-[10px] font-bold text-rose-800">PHONE PIN: 0817 // LAPTOP: SANDY2018</div>
+                    <p class="font-handwriting text-base leading-tight mt-0.5">
+                      "Insert this 64GB Micro-SD card into my laptop. Keep it safe."
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2 bg-slate-900 p-1.5 rounded border border-slate-700">
+                    <img src="${ART_SLOTS.sandyShore2018.url}" alt="2018 Polaroid" class="w-14 h-14 object-cover rounded" />
+                    <div class="text-[10px] text-slate-300 leading-snug">
+                      <strong class="text-amber-300">2018 Polaroid:</strong> Ethan &amp; black sedan at Sandy Shore.
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Interactive Rear Wooden Backing Door -->
+                <div onclick="handleRearPanelClick(event)"
+                     class="absolute inset-0 bg-[#29170e] border-2 border-[#5c3624] rounded-lg transition-transform duration-700 origin-left flex flex-col justify-between p-3 cursor-pointer"
+                     style="transform: ${GAME_STATE.frameOpened ? 'rotateY(-128deg)' : 'rotateY(0deg)'};">
+                  <div class="flex justify-between items-center">
+                    <span class="w-4 h-2 rounded-full bg-amber-500 ${GAME_STATE.frameUnlatched ? 'rotate-90' : ''} transition-transform"></span>
+                    <span class="text-[10px] font-mono-code text-amber-200/60">WOODEN BACKING</span>
+                    <span class="w-4 h-2 rounded-full bg-amber-500 ${GAME_STATE.frameUnlatched ? 'rotate-90' : ''} transition-transform"></span>
+                  </div>
+                  <div class="w-12 h-28 mx-auto bg-[#1c0f09] border border-[#452719] rounded-b-lg"></div>
+                  <div class="flex justify-between items-center">
+                    <span class="w-4 h-2 rounded-full bg-amber-500 ${GAME_STATE.frameUnlatched ? 'rotate-90' : ''} transition-transform"></span>
+                    <span class="text-[9px] font-mono-code text-slate-400">${GAME_STATE.frameUnlatched ? 'CLICK BOARD TO OPEN' : 'CLICK BRASS CLIPS TO UNLATCH'}</span>
+                    <span class="w-4 h-2 rounded-full bg-amber-500 ${GAME_STATE.frameUnlatched ? 'rotate-90' : ''} transition-transform"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 space-y-4 text-xs">
+            <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+              <div class="font-mono-code text-amber-400 font-bold uppercase">Physical Examination</div>
+              <p class="text-slate-300 leading-relaxed">
+                This frame was hidden face-down inside the bottom drawer of Maya's desk. Something rattles faintly inside the wooden frame when you tilt it.
+              </p>
+            </div>
+            ${GAME_STATE.frameOpened ? `
+              <div class="p-4 rounded-xl bg-amber-950/40 border border-amber-500/50 text-amber-200 space-y-1.5">
+                <div class="font-bold">✓ Compartment Opened!</div>
+                <p>You recovered the <strong>64GB Micro-SD Card</strong>, the <strong>2018 Sandy Shore Polaroid</strong>, Maya's Phone PIN (<strong class="font-mono-code">0817</strong>), and Windows Laptop password (<strong class="font-mono-code">SANDY2018</strong>).</p>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `);
+
+      const zone = document.getElementById('frame-drag-zone');
+      let dragging = false, sx = 0, sy = 0;
+      zone.onpointerdown = (e) => { dragging = true; sx = e.clientX; sy = e.clientY; };
+      window.onpointermove = (e) => {
+        if (!dragging) return;
+        GAME_STATE.frameRotY += (e.clientX - sx) * 0.75;
+        GAME_STATE.frameRotX = Math.max(-40, Math.min(40, GAME_STATE.frameRotX - (e.clientY - sy) * 0.5));
+        sx = e.clientX; sy = e.clientY;
+        const cube = document.getElementById('frame-3d-cube');
+        if (cube) cube.style.transform = `rotateX(${GAME_STATE.frameRotX}deg) rotateY(${GAME_STATE.frameRotY}deg)`;
+      };
+      window.onpointerup = () => { dragging = false; };
+    }
+
+    window.handleRearPanelClick = (e) => {
+      e.stopPropagation();
+      if (!GAME_STATE.frameUnlatched) {
+        sound.playLatchClick();
+        GAME_STATE.frameUnlatched = true;
+        renderPictureFrameInspector();
+      } else if (!GAME_STATE.frameOpened) {
+        sound.playPaperRustle();
+        GAME_STATE.frameOpened = true;
+        addInventoryItem('micro_sd');
+        logClue('frame_secret');
+        sound.speakAs('MAYA', "Alex, insert that Micro-SD card into my laptop. The password is SANDY2018.", true);
+        renderPictureFrameInspector();
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // FULL ANDROID OS (PIN: 0817)
+    // -------------------------------------------------------------------------
+    let androidPinBuffer = '';
+    let calcBuffer = '';
+    let selectedGalleryKey = 'partyGroup';
+
+    function renderAndroidOS() {
+      if (!GAME_STATE.phoneUnlocked) {
+        const dots = [0, 1, 2, 3].map(i => `<span class="w-3.5 h-3.5 rounded-full border border-sky-400 ${i < androidPinBuffer.length ? 'bg-sky-400' : 'bg-transparent'}"></span>`).join('');
+        const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'OK'].map(k => `
+          <button onclick="pressAndroidPin('${k}')" class="h-12 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-sm font-mono-code font-semibold text-slate-100 transition">
+            ${k}
+          </button>
+        `).join('');
+
+        openInspectModal("Maya's Android Phone — Locked", `
+          <div class="max-w-xs mx-auto rounded-3xl border-4 border-slate-800 bg-slate-950 p-5 text-center space-y-4 shadow-2xl"
+               style="background-image: linear-gradient(to bottom, rgba(2,6,23,0.78), rgba(2,6,23,0.96)), url('${ART_SLOTS.mayaPortrait.url}'); background-size: cover;">
+            <div class="text-3xl font-light text-white pt-1">02:14</div>
+            <div class="p-2 rounded-lg bg-slate-900/90 border border-rose-500/40 text-[11px] text-rose-300">
+              💬 Sophie Miller: "Maya please answer me!!"
+            </div>
+            <div class="text-[11px] text-slate-400">Enter 4-Digit Passcode</div>
+            <div class="flex justify-center gap-3 py-1">${dots}</div>
+            <div class="grid grid-cols-3 gap-2">${keys}</div>
+          </div>
+        `);
+        return;
+      }
+
+      const app = GAME_STATE.phoneApp;
+      let body = '';
+
+      if (app === 'home') {
+        body = `
+          <div class="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-5">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <button onclick="setAndroidApp('messages')" class="p-3.5 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 hover:border-emerald-400 flex flex-col items-center gap-2">
+                <span class="text-2xl">💬</span>
+                <span class="text-xs font-medium text-emerald-200">Messages</span>
+              </button>
+              <button onclick="setAndroidApp('calculator')" class="p-3.5 rounded-2xl bg-amber-950/50 border border-amber-500/40 hover:border-amber-400 flex flex-col items-center gap-2">
+                <span class="text-2xl">🧮</span>
+                <span class="text-xs font-medium text-amber-200">Calculator</span>
+              </button>
+              <button onclick="setAndroidApp('voicememos')" class="p-3.5 rounded-2xl bg-rose-950/50 border border-rose-500/40 hover:border-rose-400 flex flex-col items-center gap-2">
+                <span class="text-2xl">🎙️</span>
+                <span class="text-xs font-medium text-rose-200">Voice Memos</span>
+              </button>
+              <button onclick="setAndroidApp('maps')" class="p-3.5 rounded-2xl bg-sky-950/50 border border-sky-500/40 hover:border-sky-400 flex flex-col items-center gap-2">
+                <span class="text-2xl">📍</span>
+                <span class="text-xs font-medium text-sky-200">Maps</span>
+              </button>
+              <button onclick="setAndroidApp('gallery')" class="p-3.5 rounded-2xl bg-purple-950/50 border border-purple-500/40 hover:border-purple-400 flex flex-col items-center gap-2">
+                <span class="text-2xl">🖼️</span>
+                <span class="text-xs font-medium text-purple-200">Gallery</span>
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (app === 'messages') {
+        body = renderLiveMessagesApp();
+      } else if (app === 'calculator') {
+        body = renderCalculatorVaultApp();
+      } else if (app === 'voicememos') {
+        logClue('maya_voicememo');
+        body = `
+          <div class="space-y-3 text-xs">
+            <div class="p-4 rounded-xl bg-slate-900 border border-sky-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="font-semibold text-white">Recording_01_Nov16.m4a (0:14)</div>
+                <p class="text-slate-300 mt-0.5">"Alex, you didn't fall at Sandy Shore in 2018. Dr. Elena erased your memory..."</p>
+              </div>
+              <button onclick="sound.speakAs('MAYA', 'Alex, you didn\\'t fall at Sandy Shore in 2018. Dr. Elena erased your memory—and tomorrow night I\\'m going to The Glasshouse to prove it.', true)"
+                class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-semibold shrink-0">
+                ▶ Play Recording
+              </button>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-900 border border-rose-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="font-semibold text-white">Recording_02_Nov18_01AM.m4a (0:11)</div>
+                <p class="text-slate-300 mt-0.5">"I'm bleeding from the basement stairwell... heading to QuickStop 24/7 on Route 9..."</p>
+              </div>
+              <button onclick="sound.speakAs('MAYA', 'I\\'m bleeding from the basement stairwell... she\\'s alive after eight years! I\\'m heading to QuickStop 24/7 on Route 9 right now.', true)"
+                class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold shrink-0">
+                ▶ Play Recording
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (app === 'maps') {
+        GAME_STATE.supermarketUnlocked = true;
+        const tb = document.getElementById('btn-hud-travel');
+        tb.classList.remove('hidden'); tb.classList.add('flex');
+        logClue('maps_supermarket');
+        body = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <img src="${ART_SLOTS.boathouseMap.url}" alt="Maps Timeline" class="w-full rounded-xl border border-slate-700" />
+            <div class="space-y-3 text-xs">
+              <div class="font-mono-code text-emerald-400 font-bold">GPS TIMELINE — NIGHT OF DISAPPEARANCE</div>
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800">
+                <div class="text-slate-400">11:48 PM — 01:25 AM</div>
+                <div class="font-semibold text-white">The Glasshouse Beach Club</div>
+              </div>
+              <div class="p-3 rounded-lg bg-emerald-950/40 border border-emerald-500/50">
+                <div class="text-emerald-300 font-mono-code">02:05 AM — 02:19 AM</div>
+                <div class="font-semibold text-white mt-0.5">QuickStop 24/7 Supermarket (Route 9)</div>
+              </div>
+              <button onclick="travelTo('SUPERMARKET')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white uppercase tracking-wider">
+                🚗 Drive to QuickStop 24/7 Supermarket
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (app === 'gallery') {
+        const keys = ['partyGroup', 'sandyShore2018', 'supermarketCctv', 'boathouseMap'];
+        body = `
+          <div class="space-y-3">
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 text-center">
+              <img src="${ART_SLOTS[selectedGalleryKey].url}" alt="Gallery Photo" class="max-h-56 mx-auto rounded-lg border border-slate-700" />
+              <div class="text-xs text-amber-300 font-semibold mt-2">${ART_SLOTS[selectedGalleryKey].label}</div>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              ${keys.map(k => `
+                <button onclick="selectAndroidGallery('${k}')" class="rounded-lg overflow-hidden border-2 ${selectedGalleryKey === k ? 'border-amber-400' : 'border-slate-800'}">
+                  <img src="${ART_SLOTS[k].url}" class="w-full h-14 object-cover" />
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      openInspectModal("Maya's Android OS", `
+        <div class="max-w-3xl mx-auto space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              <button onclick="setAndroidApp('home')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700">⌂ Home</button>
+              <button onclick="setAndroidApp('messages')" class="px-3 py-1.5 rounded-lg text-xs ${app === 'messages' ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-slate-400'}">💬 Messages</button>
+              <button onclick="setAndroidApp('calculator')" class="px-3 py-1.5 rounded-lg text-xs ${app === 'calculator' ? 'bg-amber-600 text-white' : 'bg-slate-900 text-slate-400'}">🧮 Calculator</button>
+              <button onclick="setAndroidApp('voicememos')" class="px-3 py-1.5 rounded-lg text-xs ${app === 'voicememos' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-slate-400'}">🎙️ Voice Memos</button>
+              <button onclick="setAndroidApp('maps')" class="px-3 py-1.5 rounded-lg text-xs ${app === 'maps' ? 'bg-sky-600 text-white' : 'bg-slate-900 text-slate-400'}">📍 Maps</button>
+              <button onclick="setAndroidApp('gallery')" class="px-3 py-1.5 rounded-lg text-xs ${app === 'gallery' ? 'bg-purple-600 text-white' : 'bg-slate-900 text-slate-400'}">🖼️ Gallery</button>
+            </div>
+            <span class="text-[11px] font-mono-code text-slate-400">Android 16 // 5G</span>
+          </div>
+          ${body}
+        </div>
+      `);
+    }
+
+    window.pressAndroidPin = (k) => {
+      sound.playClick(720);
+      if (k === 'C') androidPinBuffer = '';
+      else if (k === 'OK') {
+        if (androidPinBuffer === '0817') {
+          GAME_STATE.phoneUnlocked = true;
+          sound.playClueChime();
+          triggerAutosave('Unlocked Maya\'s Phone');
+        } else {
+          androidPinBuffer = '';
+          sound.playClick(200);
+        }
+      } else if (androidPinBuffer.length < 4) {
+        androidPinBuffer += k;
+        if (androidPinBuffer === '0817') {
+          GAME_STATE.phoneUnlocked = true;
+          sound.playClueChime();
+          triggerAutosave('Unlocked Maya\'s Phone');
+        }
+      }
+      renderAndroidOS();
+    };
+
+    window.setAndroidApp = (app) => { sound.playClick(660); GAME_STATE.phoneApp = app; renderAndroidOS(); };
+    window.selectAndroidGallery = (k) => { sound.playClick(660); selectedGalleryKey = k; renderAndroidOS(); };
+
+    function renderLiveMessagesApp() {
+      const th = GAME_STATE.phoneThread;
+      let chatHtml = '';
+      let replyOptions = '';
+
+      if (th === 'sophie') {
+        if (GAME_STATE.sophieDeletedChat) {
+          logClue('sophie_wipe');
+          chatHtml = `
+            <div class="p-4 rounded-xl bg-rose-950/35 border border-rose-500/50 text-center space-y-3">
+              <div class="text-xs font-mono-code text-rose-400">⚠ REMOTE WIPE EXECUTED BY SOPHIE MILLER</div>
+              <p class="text-xs text-slate-300">Sophie realized you weren't Maya and remotely wiped all messages—leaving behind one corrupted 3-second cache recording.</p>
+              <button onclick="sound.playCorruptedWaveAudio()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white">
+                ▶ Play Corrupted Wave Audio
+              </button>
+            </div>
+          `;
+        } else {
+          const stageMsgs = [
+            { from: 'them', text: "Maya please tell me you made it out of The Glasshouse safely!!" },
+            { from: 'them', text: "Why aren't you answering?! Did Dr. Elena's people see you in the basement?" }
+          ];
+          if (GAME_STATE.sophieStage >= 1) {
+            stageMsgs.push({ from: 'me', text: "I'm okay, Sophie. Remind me what happened in the basement before we ran?" });
+            stageMsgs.push({ from: 'them', text: "Wait... Maya you were right there holding her! Why are you talking so formal? Is this Alex?!" });
+          }
+          chatHtml = stageMsgs.map(m => `
+            <div class="flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}">
+              <div class="max-w-[80%] px-3.5 py-2 rounded-2xl text-xs ${m.from === 'me' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-200'}">${m.text}</div>
+            </div>
+          `).join('');
+
+          if (GAME_STATE.sophieStage === 0) {
+            replyOptions = `
+              <button onclick="advanceSophieChat(1)" class="w-full text-left p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-sky-200 border border-slate-700">
+                ➤ "I'm okay, Sophie. Remind me what happened in the basement before we ran?"
+              </button>
+              <button onclick="advanceSophieChat(2)" class="w-full text-left p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-amber-200 border border-slate-700">
+                ➤ "Sophie, it's Alex. Maya is missing—please tell me who was bleeding at the party!"
+              </button>
+            `;
+          } else {
+            replyOptions = `
+              <button onclick="advanceSophieChat(2)" class="w-full text-left p-2.5 rounded-lg bg-rose-900/60 hover:bg-rose-800 text-xs text-rose-200 border border-rose-500/50">
+                ➤ "Sophie wait—don't delete the messages, I'm trying to save her!"
+              </button>
+            `;
+          }
+        }
+      } else if (th === 'ryan') {
+        const msgs = [
+          { from: 'them', text: "Maya, delete the Glasshouse basement videos right now. If Harris finds out, we're dead." },
+          { from: 'me', text: "The blood on my sleeve wasn't mine, Ryan. She escaped after 8 years!" }
+        ];
+        if (GAME_STATE.ryanStage >= 1) {
+          msgs.push({ from: 'me', text: "This is Alex. Where did Maya go at 2 AM after leaving your party?" });
+          msgs.push({ from: 'them', text: "Man leave me out of this! She had a bandaged arm and headed toward Route 9 QuickStop with Ethan's lighter!" });
+        }
+        chatHtml = msgs.map(m => `
+          <div class="flex ${m.from === 'me' ? 'justify-end' : 'justify-start'}">
+            <div class="max-w-[80%] px-3.5 py-2 rounded-2xl text-xs ${m.from === 'me' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-200'}">${m.text}</div>
+          </div>
+        `).join('');
+        if (GAME_STATE.ryanStage === 0) {
+          replyOptions = `
+            <button onclick="advanceRyanChat()" class="w-full text-left p-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-amber-200 border border-slate-700">
+              ➤ "This is Alex. Where did Maya go at 2 AM after leaving your party?"
+            </button>
+          `;
+        }
+      } else if (th === 'ethan') {
+        chatHtml = `
+          <div class="space-y-2.5 text-xs">
+            <div class="bg-slate-800 p-3 rounded-2xl max-w-[82%]">Maya, I checked the 2018 hospital logs. Alex didn't slip at Sandy Shore—Dr. Elena sedated both of us.</div>
+            <div class="bg-sky-600 text-white p-3 rounded-2xl max-w-[82%] ml-auto">I'm hiding everything inside PROJECT_ALEX on my laptop. If I vanish, make sure Alex decodes the audio wave!</div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="flex sm:flex-col gap-1.5">
+            <button onclick="setPhoneThread('sophie')" class="p-2.5 rounded-xl text-left text-xs ${th === 'sophie' ? 'bg-rose-500/20 border border-rose-500/60 text-rose-200 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-400'}">
+              Sophie Miller ${GAME_STATE.sophieDeletedChat ? '(Wiped)' : '● Live'}
+            </button>
+            <button onclick="setPhoneThread('ryan')" class="p-2.5 rounded-xl text-left text-xs ${th === 'ryan' ? 'bg-amber-500/20 border border-amber-500/60 text-amber-200 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-400'}">
+              Ryan Brooks
+            </button>
+            <button onclick="setPhoneThread('ethan')" class="p-2.5 rounded-xl text-left text-xs ${th === 'ethan' ? 'bg-sky-500/20 border border-sky-500/60 text-sky-200 font-semibold' : 'bg-slate-900 border border-slate-800 text-slate-400'}">
+              Ethan Vance (2018)
+            </button>
+          </div>
+          <div class="sm:col-span-2 bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between min-h-[280px] space-y-3">
+            <div class="space-y-2 max-h-52 overflow-y-auto">${chatHtml}</div>
+            <div class="space-y-1.5 pt-2 border-t border-slate-800">${replyOptions}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.setPhoneThread = (t) => { sound.playClick(640); GAME_STATE.phoneThread = t; renderAndroidOS(); };
+    window.advanceSophieChat = (step) => {
+      sound.playClick(680);
+      if (step === 1) {
+        GAME_STATE.sophieStage = 1;
+        sound.speakAs('SOPHIE', "Wait... Maya you were right there holding her! Why are you talking so weird? Is this Alex?!", true);
+        triggerAutosave('Case File Autosaved');
+      } else {
+        GAME_STATE.sophieDeletedChat = true;
+        sound.speakAs('SOPHIE', "Oh no, Alex has her phone! I have to wipe the chat before they trace us!", true);
+      }
+      renderAndroidOS();
+    };
+    window.advanceRyanChat = () => {
+      sound.playClick(680);
+      GAME_STATE.ryanStage = 1;
+      triggerAutosave('Case File Autosaved');
+      renderAndroidOS();
+    };
+
+    function renderCalculatorVaultApp() {
+      if (GAME_STATE.vaultUnlocked) {
+        logClue('vault_party_group');
+        logClue('vault_blood_sleeve');
+        return `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono-code text-amber-400 font-bold">🔓 HIDDEN CALCULATOR VAULT</span>
+              <span class="text-rose-400">2 Encrypted Photos</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                <img src="${ART_SLOTS.partyGroup.url}" alt="The Glasshouse Party" class="w-full h-44 object-cover rounded-lg" />
+                <div class="text-xs font-semibold text-sky-300">11:48 PM — The Glasshouse Beach Club</div>
+                <p class="text-[11px] text-slate-300">Maya went to the mirror party of 2018's Sandy Shore rave.</p>
+              </div>
+              <div class="p-3 rounded-xl bg-rose-950/30 border border-rose-500/50 space-y-2">
+                <img src="${ART_SLOTS.partyBloodSleeve.url}" alt="Blood on Sleeve" class="w-full h-44 object-cover rounded-lg" />
+                <div class="text-xs font-semibold text-rose-300">01:12 AM — Basement Stairwell Candid</div>
+                <p class="text-[11px] text-slate-200">Fresh crimson blood is smeared across Maya's white jacket sleeve.</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const btns = ['7', '8', '9', '/', '4', '5', '6', '*', '1', '2', '3', '-', 'C', '0', '=', '+'].map(b => `
+        <button onclick="pressCalcKey('${b}')" class="h-11 rounded-lg bg-slate-800 hover:bg-slate-700 font-mono-code text-sm font-semibold text-slate-100">
+          ${b}
+        </button>
+      `).join('');
+
+      return `
+        <div class="max-w-xs mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+          <div class="px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-right font-mono-code text-xl text-amber-300">
+            ${calcBuffer || '0'}
+          </div>
+          <div class="grid grid-cols-4 gap-2">${btns}</div>
+        </div>
+      `;
+    }
+
+    window.pressCalcKey = (b) => {
+      sound.playClick(600);
+      if (b === 'C') calcBuffer = '';
+      else if (b === '=') {
+        if (calcBuffer === '2018') {
+          GAME_STATE.vaultUnlocked = true;
+          sound.playClueChime();
+          sound.speakAs('ALEX', "God no... that's blood on Maya's sleeve at The Glasshouse party!", true);
+        } else {
+          calcBuffer = 'ERR';
+        }
+      } else if (calcBuffer.length < 8) {
+        if (calcBuffer === 'ERR') calcBuffer = '';
+        calcBuffer += b;
+      }
+      renderAndroidOS();
+    };
+
+    // -------------------------------------------------------------------------
+    // FULL WINDOWS DESKTOP OS (PASSWORD: SANDY2018)
+    // -------------------------------------------------------------------------
+    function renderWindowsOS(activeWindow = 'desktop', errMsg = '') {
+      if (!GAME_STATE.winLoginUnlocked) {
+        openInspectModal("Windows 11 Pro — Maya_Collins_PC", `
+          <div class="max-w-sm mx-auto py-8 text-center space-y-4">
+            <div class="w-16 h-16 mx-auto rounded-full overflow-hidden border-2 border-sky-400">
+              <img src="${ART_SLOTS.mayaPortrait.url}" class="w-full h-full object-cover" />
+            </div>
+            <div class="text-base font-semibold text-white">Maya Collins</div>
+            <input id="win-login-pass" type="password" placeholder="Enter Windows Password"
+              class="w-56 mx-auto block text-center font-mono-code text-sm px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sky-300" />
+            ${errMsg ? `<div class="text-xs text-rose-400">${errMsg}</div>` : ''}
+            <button onclick="tryUnlockWindowsLogin()" class="px-6 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white uppercase">
+              Sign In
+            </button>
+          </div>
+        `);
+        return;
+      }
+
+      let winContent = '';
+
+      if (activeWindow === 'desktop') {
+        winContent = `
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 py-4">
+            <button onclick="renderWindowsOS('explorer')" class="flex flex-col items-center p-3 rounded-xl hover:bg-white/10 transition">
+              <span class="text-4xl mb-1.5">📁</span>
+              <span class="text-xs font-mono-code text-slate-100">File Explorer</span>
+            </button>
+            <button onclick="renderWindowsOS('recycle')" class="flex flex-col items-center p-3 rounded-xl hover:bg-white/10 transition">
+              <span class="text-4xl mb-1.5">🗑️</span>
+              <span class="text-xs font-mono-code text-slate-300">Recycle Bin</span>
+            </button>
+            <button onclick="renderWindowsOS('sdcard')" class="flex flex-col items-center p-3 rounded-xl hover:bg-white/10 transition">
+              <span class="text-4xl mb-1.5">💾</span>
+              <span class="text-xs font-mono-code text-purple-300">SD Card Slot</span>
+            </button>
+            <button onclick="renderWindowsOS('browser')" class="flex flex-col items-center p-3 rounded-xl hover:bg-white/10 transition">
+              <span class="text-4xl mb-1.5">🌐</span>
+              <span class="text-xs font-mono-code text-sky-300">Browser</span>
+            </button>
+            <button onclick="renderWindowsOS('spectrogram')" class="flex flex-col items-center p-3 rounded-xl hover:bg-white/10 transition">
+              <span class="text-4xl mb-1.5">📈</span>
+              <span class="text-xs font-mono-code text-emerald-300">Spectrogram</span>
+            </button>
+            <button onclick="renderWindowsOS('project_alex')" class="flex flex-col items-center p-3 rounded-xl bg-amber-500/15 border border-amber-500/50 hover:bg-amber-500/25 transition">
+              <span class="text-4xl mb-1.5">${GAME_STATE.laptopUnlocked ? '📂' : '🔐'}</span>
+              <span class="text-xs font-mono-code text-amber-300 font-bold">PROJECT_ALEX</span>
+            </button>
+          </div>
+        `;
+      } else if (activeWindow === 'recycle') {
+        winContent = `
+          <div class="space-y-3 text-xs font-mono-code">
+            <button onclick="renderWindowsOS('desktop')" class="text-sky-400 hover:underline">&larr; Desktop</button>
+            <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+              <div class="text-amber-400 font-bold">RECYCLE BIN — DELETED AT 03:12:40 AM BY INTRUDER</div>
+              <div class="p-2.5 rounded bg-slate-950 border border-slate-800 text-slate-300">
+                • <strong>Boathouse_Sublevel_Blueprint.png</strong> (Deleted remotely after Maya vanished)
+              </div>
+              <div class="p-2.5 rounded bg-slate-950 border border-slate-800 text-rose-300">
+                • <strong>Harris_Burner_CallLog.csv</strong> — 6 outgoing calls between Detective Harris and Dr. Elena Vance on the night of Aug 17, 2018.
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeWindow === 'sdcard') {
+        const hasSd = GAME_STATE.inventory.includes('micro_sd');
+        winContent = `
+          <div class="space-y-3 text-xs font-mono-code">
+            <button onclick="renderWindowsOS('desktop')" class="text-sky-400 hover:underline">&larr; Desktop</button>
+            <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+              <div class="text-purple-400 font-bold">EXTERNAL MICRO-SD READER (D:\\)</div>
+              ${!hasSd ? `
+                <p class="text-slate-400">No Micro-SD card inserted. Search physical objects in Maya's bedroom for a hidden memory card.</p>
+              ` : !GAME_STATE.sdInserted ? `
+                <button onclick="insertMicroSdCard()" class="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-semibold">
+                  💾 Insert 64GB Micro-SD Card from Inventory
+                </button>
+              ` : `
+                <div class="p-3.5 rounded-lg bg-black/80 border border-purple-500/50 space-y-1.5">
+                  <div class="text-amber-300 font-bold">D:\\2018_DASHCAM_BACKUP\\HARRIS_COVERUP.LOG</div>
+                  <p class="text-slate-200 leading-relaxed">
+                    Recovered police cruiser dashcam log from Aug 17, 2018: Detective Arthur Harris buried Nicole Vance's abduction report on orders from Dr. Elena Vance.
+                  </p>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      } else if (activeWindow === 'explorer') {
+        winContent = `
+          <div class="space-y-3 text-xs font-mono-code">
+            <button onclick="renderWindowsOS('desktop')" class="text-sky-400 hover:underline">&larr; Desktop</button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+                <div class="text-amber-400 font-bold">C:\\Users\\Maya\\Documents\\2018_ColdCase</div>
+                <div class="text-slate-300">• SandyShore_Witness_List.pdf</div>
+                <div class="text-slate-300">• Det_Harris_Sealed_Report.pdf</div>
+                <div class="text-rose-300">• Dr_Elena_Vance_Prescription_Log.xlsx</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5">
+                <div class="text-sky-400 font-bold">USB Event Log</div>
+                <p class="text-slate-300 leading-relaxed">
+                  [03:12:14 AM]: External drive inserted 45 minutes AFTER Maya vanished.
+                </p>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeWindow === 'browser') {
+        winContent = `
+          <div class="space-y-3 text-xs font-mono-code">
+            <button onclick="renderWindowsOS('desktop')" class="text-sky-400 hover:underline">&larr; Desktop</button>
+            <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+              <div class="text-sky-400 font-bold">BROWSER HISTORY</div>
+              <div class="p-2 rounded bg-slate-950 border border-slate-800">🔍 "retrograde amnesia reversal neuro-drugs 2018"</div>
+              <div class="p-2 rounded bg-slate-950 border border-slate-800">🔍 "Sandy Shore Beach Club 2018 Nicole Vance disappearance"</div>
+              <div class="p-2 rounded bg-slate-950 border border-slate-800 text-amber-300">🔍 "QuickStop 24/7 Route 9 overnight CCTV retention"</div>
+            </div>
+          </div>
+        `;
+      } else if (activeWindow === 'spectrogram') {
+        const hasAudio = GAME_STATE.discoveredClues.includes('sophie_wipe');
+        winContent = `
+          <div class="space-y-3 text-xs font-mono-code">
+            <button onclick="renderWindowsOS('desktop')" class="text-sky-400 hover:underline">&larr; Desktop</button>
+            <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
+              <div class="text-emerald-400 font-bold">AUDIO WAVEFORM &amp; FREQUENCY SPECTROGRAM</div>
+              ${!hasAudio ? `
+                <p class="text-slate-400">No corrupted audio file loaded in cache yet.</p>
+              ` : !GAME_STATE.audioAnalyzed ? `
+                <button onclick="runSpectrogramDecode()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+                  ⚡ Run Frequency Steganography Decode
+                </button>
+              ` : `
+                <div class="p-4 rounded-lg bg-black border border-emerald-500/50 space-y-2">
+                  <div class="text-emerald-300 font-bold">HIDDEN FREQUENCY WATERMARK DECODED:</div>
+                  <div class="text-amber-300 text-sm">PROJECT_ALEX DECRYPTION KEY: <strong>8172</strong></div>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      } else if (activeWindow === 'project_alex') {
+        if (GAME_STATE.laptopUnlocked) {
+          logClue('alley_lighter');
+          winContent = `
+            <div class="space-y-4">
+              <button onclick="renderWindowsOS('desktop')" class="text-xs font-mono-code text-sky-400 hover:underline">&larr; Desktop</button>
+              <div class="p-4 rounded-xl bg-rose-950/35 border border-rose-500/50 space-y-3">
+                <div class="text-xs font-mono-code text-rose-400 font-bold uppercase">EPISODE 1 CLIMAX — PROJECT_ALEX DECRYPTED</div>
+                <h4 class="text-base font-semibold text-white">Maya Wasn't Hunting You—She Was Trying To Restore Your Memory</h4>
+                <p class="text-xs text-slate-200 leading-relaxed">
+                  Inside <strong>PROJECT_ALEX</strong> are your 2018 neuro-toxicity lab results and a recorded farewell from Maya:
+                  <em>"Alex, you didn't hurt Nicole in 2018. Dr. Elena drugged you and Ethan to erase what you saw at Sandy Shore—and tonight they came back for me."</em>
+                </p>
+                <div class="p-3.5 rounded-xl bg-black/85 border border-amber-500/60 font-mono-code text-xs text-amber-300 space-y-1">
+                  <div>📱 [INCOMING TEXT ON ALEX'S OWN PHONE — UNKNOWN NUMBER]:</div>
+                  <div class="text-white font-semibold">"You found your sister's room, Alex. Now check the back of your own closet. — Episode 2 Continues..."</div>
+                </div>
+              </div>
+            </div>
+          `;
+        } else {
+          winContent = `
+            <div class="max-w-sm mx-auto py-4 text-center space-y-3">
+              <button onclick="renderWindowsOS('desktop')" class="text-xs font-mono-code text-sky-400 hover:underline">&larr; Desktop</button>
+              <div class="text-3xl">🔐</div>
+              <div class="font-mono-code text-sm text-amber-300 font-bold">ENCRYPTED DRIVE: PROJECT_ALEX</div>
+              <input id="win-project-pin" type="password" maxlength="4" placeholder="••••"
+                class="w-36 mx-auto block text-center font-mono-code text-xl tracking-[0.45em] px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-amber-300" />
+              ${errMsg ? `<div class="text-xs text-rose-400">${errMsg}</div>` : ''}
+              <button onclick="unlockProjectAlex()" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-slate-950 uppercase">
+                Decrypt Partition
+              </button>
+            </div>
+          `;
+        }
+      }
+
+      openInspectModal("Windows 11 Pro — Maya's Laptop", `
+        <div class="rounded-2xl overflow-hidden border border-slate-700 bg-gradient-to-br from-[#071120] via-[#0b192c] to-[#040811] flex flex-col justify-between min-h-[360px]">
+          <div class="p-4 sm:p-5 flex-1">${winContent}</div>
+          <div class="px-4 py-2 bg-slate-950/95 border-t border-slate-800 flex items-center justify-between text-[11px] font-mono-code text-slate-400">
+            <button onclick="renderWindowsOS('desktop')" class="px-2.5 py-1 rounded bg-sky-600/20 text-sky-300 border border-sky-500/40">⊞ Start</button>
+            <span>02:14 AM // Nov 20, 2026</span>
+          </div>
+        </div>
+      `);
+    }
+
+    window.renderWindowsOS = renderWindowsOS;
+    window.tryUnlockWindowsLogin = () => {
+      const p = (document.getElementById('win-login-pass')?.value || '').trim().toUpperCase();
+      if (p === 'SANDY2018') {
+        sound.playClueChime();
+        GAME_STATE.winLoginUnlocked = true;
+        triggerAutosave('Signed into Maya\'s PC');
+        renderWindowsOS('desktop');
+      } else {
+        sound.playClick(220);
+        renderWindowsOS('desktop', 'Incorrect password.');
+      }
+    };
+    window.insertMicroSdCard = () => {
+      sound.playLatchClick();
+      GAME_STATE.sdInserted = true;
+      triggerAutosave('Inserted Micro-SD Card');
+      renderWindowsOS('sdcard');
+    };
+    window.runSpectrogramDecode = () => {
+      sound.playClueChime();
+      GAME_STATE.audioAnalyzed = true;
+      triggerAutosave('Decoded Audio Spectrogram');
+      renderWindowsOS('spectrogram');
+    };
+    window.unlockProjectAlex = () => {
+      const val = (document.getElementById('win-project-pin')?.value || '').trim();
+      if (val === '8172') {
+        GAME_STATE.laptopUnlocked = true;
+        sound.playClueChime();
+        sound.speakAs('MAYA', "Alex, you didn't hurt Nicole in 2018. Dr. Elena erased your memory—and now she has me at the boathouse.", true);
+        renderWindowsOS('project_alex');
+      } else {
+        sound.playClick(220);
+        renderWindowsOS('project_alex', 'Invalid decryption key.');
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // LOCATION 2: CLERK & CCTV
+    // -------------------------------------------------------------------------
+    function renderClerkInterrogation() {
+      logClue('clerk_testimony');
+      const st = GAME_STATE.clerkStage;
+      openInspectModal("QuickStop 24/7 — Night Clerk Interrogation", `
+        <div class="space-y-4 max-w-2xl mx-auto text-xs">
+          <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+            <div class="text-emerald-400 font-mono-code font-bold">TOBY (OVERNIGHT CASHIER)</div>
+            <p class="text-slate-200 leading-relaxed">
+              "Look man, Detective Harris already questioned me—she came in around 2:05 AM, grabbed bleach, bandages, and two burner SIMs, paid cash, and bolted."
+            </p>
+            ${st >= 1 ? `
+              <p class="text-amber-200 leading-relaxed border-t border-slate-800 pt-2">
+                "Okay, okay! Her left sleeve had blood on it, and she kept staring at a black sedan idling by Pump 3. After she ran toward the back alley, a guy in a dark coat followed her. Check the security PC in the back office!"
+              </p>
+            ` : ''}
+          </div>
+          ${st === 0 ? `
+            <button onclick="advanceClerk()" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 font-semibold text-slate-950 uppercase">
+              ➤ Press Him: "She's my sister—tell me who was waiting outside!"
+            </button>
+          ` : `
+            <button onclick="renderSupermarketCCTV()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white uppercase">
+              🖥️ Open Manager's Windows CCTV Terminal
+            </button>
+          `}
+        </div>
+      `);
+    }
+
+    window.advanceClerk = () => {
+      sound.playClick(680);
+      GAME_STATE.clerkStage = 1;
+      sound.speakAs('HARRIS', "Stay out of the Route 9 investigation, Alex. Let the department handle your sister.", true);
+      triggerAutosave('Case File Autosaved');
+      renderClerkInterrogation();
+    };
+
+    function renderSupermarketCCTV() {
+      openInspectModal("QuickStop 24/7 — Windows Security CCTV Terminal", `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-center text-xs">
+          <img src="${ART_SLOTS.supermarketCctv.url}" alt="Supermarket CCTV" class="w-full rounded-xl border border-emerald-500/50 shadow-2xl" />
+          <div class="space-y-3">
+            <div class="font-mono-code text-emerald-400 font-bold">CAM-01 ARCHIVE // 02:05:41 AM</div>
+            <p class="text-slate-200 leading-relaxed">
+              Security footage shows Maya purchasing <strong>bleach</strong>, <strong>trauma bandages</strong>, and <strong>two burner SIM cards</strong> before fleeing through the red back-alley exit door.
+            </p>
+          </div>
+        </div>
+      `);
+    }
+    window.renderSupermarketCCTV = renderSupermarketCCTV;
+
+    // =========================================================================
+    // 8. MAIN ANIMATION, PLAYTIME TRACKER & UV SPOTLIGHT LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = performance.now() - cinematicStartTime;
+
+      if (GAME_STATE.mode === 'EXPLORE' || GAME_STATE.mode === 'INSPECT') {
+        GAME_STATE.playtimeSeconds += dt;
+      }
+
+      const positions = rainGeo.attributes.position.array;
+      for (let i = 0; i < rainCount; i++) {
+        positions[i * 3 + 1] -= 13.5 * dt;
+        if (positions[i * 3 + 1] < 0) positions[i * 3 + 1] = 12;
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+
+      if (GAME_STATE.mode === 'CINEMATIC') {
+        if (currentShot === 'SCENE1_PHOTO' || currentShot === 'SCENE1_TITLE') {
+          polaroidMat.opacity = Math.min(0.95, polaroidMat.opacity + dt * 0.45);
+          polaroidMesh.position.z = Math.min(-1.85, polaroidMesh.position.z + dt * 0.06);
+          polaroidMesh.rotation.y = Math.sin(elapsed * 0.0008) * 0.08;
+        } else if (currentShot === 'SCENE2_ALEX') {
+          camera.position.x -= dt * 0.09;
+          camera.lookAt(0, 1.15, -2.6);
+        } else if (currentShot === 'SCENE3_EXTERIOR') {
+          camera.position.x += dt * 0.42;
+          camera.position.z -= dt * 0.35;
+          camera.lookAt(0.5, 2.8, -11.5);
+        } else if (currentShot === 'SCENE3_HALLWAY') {
+          alexWalkRig.position.z -= dt * 0.85;
+          alexWalkRig.position.y = Math.abs(Math.sin(elapsed * 0.008)) * 0.03;
+          camera.position.z = alexWalkRig.position.z + 1.15;
+          camera.position.y = 1.52 + Math.sin(elapsed * 0.008) * 0.015;
+          camera.lookAt(0, 1.38, -1.5);
+        } else if (currentShot === 'SCENE3_NAMEPLATE') {
+          camera.position.z = Math.max(-0.95, camera.position.z - dt * 0.12);
+          camera.lookAt(0, 1.56, -1.5);
+        } else if (currentShot === 'SCENE3_DOOR_OPEN') {
+          doorPivot.rotation.y = Math.max(-1.35, doorPivot.rotation.y - dt * 0.75);
+          camera.position.z -= dt * 0.35;
+          camera.lookAt(-0.2, 1.4, -3.5);
+        } else if (currentShot === 'SCENE3_ENTER_DESK') {
+          camera.position.lerp(new THREE.Vector3(0.0, 1.62, -4.5), dt * 1.4);
+          camera.lookAt(-1.2, 1.2, -8.5);
+        }
+      } else if (GAME_STATE.mode === 'EXPLORE') {
+        updatePlayerMovement(dt);
+        if (bedPhoneMesh && GAME_STATE.activeLocation === 'BEDROOM') {
+          bedPhoneMesh.material.emissiveIntensity = 0.55 + Math.sin(performance.now() * 0.008) * 0.45;
+        }
+        if (GAME_STATE.uvLightActive && GAME_STATE.activeLocation === 'BEDROOM') {
+          uvSpotLight.position.copy(camera.position);
+          const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+          uvSpotLight.target.position.copy(camera.position).addScaledVector(dir, 4);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>
